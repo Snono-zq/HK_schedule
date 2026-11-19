@@ -1,0 +1,3 @@
+project,id,name,num,used_times,same_res_continuous_id,pt_relations,worker_skill,worker_num,machine_skill,machine_num,resource2_skill,resource2_num,resource1_skill,resource3_skill,resource3_num,resource1-pt,resource1_num,eat,fixed_date,plan_begin_time,plan_end_time,resource3_expected,resource1_expected,batch_control,load_limit_per_worker,less_than,cycle_week_days,decision_type,pt,relations
+DC,DC,DC,1,,,,,,,,,,,,1,,1,,,8:00:00,17:00:00,"(all,1,1)",,1,,,"(0,6)",M,,
+NC,NC,NC,1,,,,,,,,,,,,1,,1,,,17:00:00,8:00:00,"(all,1,1)",,1,,,"(2,3)",M,,
