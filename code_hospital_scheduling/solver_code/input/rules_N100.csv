@@ -1,0 +1,10 @@
+rule_id,rule_type,target_shift,target_tag_or_physician,associate_shift,value_param,is_enforced,period,slot_role,rank_measure
+Mandatory_001,Mandatory,LS1_20260402,ChanShuFat,,,1,,,
+Avoided_001,Avoided,LS2_20260401,Liangxiyun,,,1,,,
+ShiftInterval_001,ShiftInterval,NC,,,24,1,,,
+Association_001,Association,COORD,,COORD_A,,1,,,
+Association_002,Association,NC,,NC_A,,1,,,
+DutyPattern_001,DutyPattern,ACP_ON,,,CDP,1,2026-04,MP,
+WorkloadLimit_001,WorkloadLimit,ACP_ON,Wangbojie,,1,1,2026-04,,
+RankBalance_001,RankBalance,S4_ON,,,role:Third_line >= role:Fifth_line,1,2026-04,,count
+DutyPattern_002,DutyPattern,CON_HK_ON,,,DDP,1,,MP,

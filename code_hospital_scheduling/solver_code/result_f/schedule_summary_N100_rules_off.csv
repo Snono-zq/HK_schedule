@@ -1,0 +1,2 @@
+﻿case,special_constraints_enabled,special_constraints_applied,shift_rows,status,objective,solver_runtime_seconds,assigned_count
+N100,False,False,100,OPTIMAL,0.54684464110672,84.65599989891052,302
