@@ -1282,22 +1282,27 @@ def parse_shifts(df_shift):
     shifts = {}
     for _, row in df_shift.iterrows():
         s_id = row['id']
+        if s_id in shifts:
+            raise ValueError(f"任务实例 ID 重复: {s_id}")
         if pd.isna(row['begin_time']):
             continue
         b = parse_time(row['begin_time'])
         e = parse_time(row['end_time'])
 
         reqs = []
+        skills, nums = [], []
         if pd.notna(row['res_skill']) and pd.notna(row['res_num']):
-            skills = str(row['res_skill']).split(';')
-            nums = str(row['res_num']).split(';')
+            skills = str(row['res_skill']).strip().removesuffix(';').split(';')
+            nums = str(row['res_num']).strip().removesuffix(';').split(';')
             for s, n in zip(skills, nums):
                 if s.strip() == '':
                     continue
                 reqs.append((s.strip(), int(n)))
 
-        labels = str(row['res_label']).split(';') if pd.notna(row['res_label']) else []
+        labels = str(row['res_label']).strip().removesuffix(';').split(';') if pd.notna(row['res_label']) else []
         labels = [l.strip() for l in labels]
+        if len(skills) != len(nums) or len(reqs) != len(labels):
+            raise ValueError(f"任务 {s_id} 的技能、人数、角色标签项数不一致")
 
         shifts[s_id] = {
             'id': s_id,
@@ -1520,14 +1525,16 @@ def run_single_case(name, base_config, *, enable_special_constraints=True):
     suffix = "" if name == "full" else f"_{name}"
 
     # 动态配置，基于传入的 base_config 派生
-    rules_file = f"input/rules{suffix}.csv"
+    # input_dir = Path(base_config.get("input_dir", Path(__file__).resolve().parent / "input"))
+    input_dir = Path("C:/AA_academia/A_hk_hospital/code_hospital_scheduling/python_code/example_data")
+    rules_file = input_dir / f"rules{suffix}.csv"
     if not os.path.exists(rules_file):
         rules_file = None
 
     config = {
         **base_config,
-        "physician_file": f"input/physician{suffix}.csv",
-        "shift_file": f"input/shift{suffix}.csv",
+        "physician_file": input_dir / f"physician{suffix}.csv",
+        "shift_file": input_dir / f"shift{suffix}.csv",
         "rules_file": rules_file,
     }
 
@@ -1571,8 +1578,8 @@ if __name__ == "__main__":
     }
 
     # 需要运行的算例列表
-    cases = ["N50","N100","N200","N500","N1000", "N2000"]
-    # cases = ["N50"]
+    # cases = ["N50","N100","N200","N500","N1000", "N2000"]
+    cases = ["N50"]
 
     enable_special_constraints = True
     # enable_special_constraints = False

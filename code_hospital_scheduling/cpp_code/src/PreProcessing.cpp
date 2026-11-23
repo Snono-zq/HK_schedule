@@ -1,4 +1,5 @@
 #include "PreProcessing.h"
+#include <stdexcept>
 
 void PreProcessing::main_preprocessing(DataReader& reader) {
     std::cout << std::format("[Info] Start Model: Pre_processing") << std::endl;
@@ -9,6 +10,7 @@ void PreProcessing::main_preprocessing(DataReader& reader) {
     // 高级预处理
     // 进行值域缩减，静态筛选出匹配的资源池（第一次筛选）
     AdvancedPreprocessing::job_resource_analysis(data_set);
+    RuleAnalysis::avoided_analysis(reader, data_set);
     // 按照多个标准分别统计任务，并分类
     AdvancedPreprocessing::job_analysis(data_set);
     // 资源分类
@@ -52,6 +54,7 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
 
     // 2. 给任务赋值公共基础属性
     auto set_basic_info = [](Job& job, const auto& row) {
+        job.original_id = row.at("id");
         job.project_id = row.at("project_id");
         job.monthly_project_id = row.at("monthly_project_id");
         job.weekly_project_id = row.at("weekly_project_id");
@@ -76,6 +79,12 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
             auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
 
+            if (skill_items.size() != num_items.size() || skill_items.size() != label_items.size()) {
+                throw std::runtime_error(std::format(
+                    "Shift '{}': res_skill has {} items, res_num has {}, res_label has {}",
+                    row.at("id"), skill_items.size(), num_items.size(), label_items.size()));
+            }
+
             for (size_t idx = 0; idx < skill_items.size(); ++idx) {
                 auto label = skill_items[idx];
                 Job single_job;
@@ -98,7 +107,6 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
                 // 存储
                 data_set.jobs[single_job.id] = single_job;
                 index++;
-                std::cout << index_row << std::endl;
             }
         }
         else {
@@ -112,6 +120,12 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             auto skill_items = CommonUtils::string_split(row.at("res_skill"), ';');
             auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
             auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
+
+            if (skill_items.size() != num_items.size() || skill_items.size() != label_items.size()) {
+                throw std::runtime_error(std::format(
+                    "Shift '{}': res_skill has {} items, res_num has {}, res_label has {}",
+                    row.at("id"), skill_items.size(), num_items.size(), label_items.size()));
+            }
 
             for (size_t idx = 0; idx < skill_items.size(); ++idx) {
                 auto skills = parse_skills(skill_items[idx]);
@@ -129,8 +143,10 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
         }
 
         index_row++;
-        if (index >= max_job_num) {
-            break;
+        if (max_job_num > 0) {
+            if (index >= max_job_num) {
+                break;
+            }
         }
     }
     std::cout << std::format("[Info] File load successfully: {}, loaded row number: {}, item number: {}", table_name, index_row, index - 1) << std::endl;
@@ -236,6 +252,57 @@ void PreProcessing::AdvancedPreprocessing::job_resource_analysis(DataSet& data_s
             }
         }
         v_job.skill_scarcity -= scarcity_num / 100;
+    }
+}
+
+void PreProcessing::RuleAnalysis::avoided_analysis(
+    const DataReader& reader, DataSet& data_set) {
+    const auto avoided_rules = reader.data_set.rules_dict.find("Avoided");
+    if (avoided_rules == reader.data_set.rules_dict.end()) {
+        return;
+    }
+    for (const auto& rule : avoided_rules->second) {
+        if (rule.at("is_enforced") != "1") {
+            continue;
+        }
+        const auto& rule_id = rule.at("rule_id");
+        const auto& target = rule.at("target_shift");
+        const auto& physician = rule.at("target_tag_or_physician");
+        if (!data_set.resources.contains(physician)) {
+            std::cout << std::format("[rule] {} skipped: physician '{}' not found", rule_id, physician) << std::endl;
+            continue;
+        }
+        // An original instance ID matches every skill subtask produced by DR1.
+        const bool instance_target = std::ranges::any_of(data_set.jobs, [&](const auto& entry) {
+            return entry.second.original_id == target || entry.second.id == target;
+        });
+        size_t matched = 0;
+        size_t removed = 0;
+        for (auto& [job_id, job] : data_set.jobs) {
+            const bool matches = instance_target
+                ? job.original_id == target || job.id == target
+                : !target.empty() && job.project_id == target;
+            if (!matches) {
+                continue;
+            }
+            ++matched;
+            for (auto& [skill, pool] : job.resource_pool) {
+                removed += std::erase(pool, physician);
+            }
+        }
+        std::cout << std::format("[rule] {} {}: target '{}', {} jobs, {} candidates removed",
+            rule_id, matched ? "applied" : "skipped", target, matched, removed) << std::endl;
+    }
+
+    // Subsequent rankings must see the filtered pools, including empty pools.
+    for (auto& [job_id, job] : data_set.jobs) {
+        job.min_res_pool_size = job.resource_pool.empty() ? 0 : job.resource_pool.begin()->second.size();
+        job.max_res_pool_size = 0;
+        for (const auto& [skill, pool] : job.resource_pool) {
+            const int size = static_cast<int>(pool.size());
+            job.min_res_pool_size = std::min(job.min_res_pool_size, size);
+            job.max_res_pool_size = std::max(job.max_res_pool_size, size);
+        }
     }
 }
 
@@ -482,7 +549,10 @@ bool PreProcessing::AdvancedPreprocessing::match_check(const std::vector<std::st
 std::vector<std::string> PreProcessing::CommonUtils::string_split(const std::string& str, char split) {
     std::vector<std::string> res = {};
     if (!str.empty()) {
-        std::string strs = str + split;
+        std::string strs = str;
+        if (strs.back() != split) {
+            strs += split;
+        }
         size_t pos = strs.find(split);
         while (pos != strs.npos) {
             std::string temp = strs.substr(0, pos);

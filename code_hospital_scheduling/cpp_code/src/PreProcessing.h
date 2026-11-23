@@ -29,6 +29,7 @@ public:
         double training_efficiency = 0.0; // 班次的培训价值
 
         std::string id; // 唯一字符串索引
+        std::string original_id; // 拆分前的班次实例 ID，用于规则匹配
         std::string label; // 任务拆分后会得到的标签
         std::string project_id;
         std::string monthly_project_id;
@@ -165,6 +166,12 @@ public:
         static void holiday_analysis(DataSet& data_set);
         // 功能函数：判断任务和资源技能是否匹配
         static bool match_check(const std::vector<std::string>& skills_vec, Resource& res);
+    };
+
+    // 特殊规则的静态预处理
+    class RuleAnalysis {
+    public:
+        static void avoided_analysis(const DataReader& reader, DataSet& data_set);
     };
 
     // 通用功能函数

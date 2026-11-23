@@ -1,200 +1,201 @@
 ﻿shift_id,level,begin_time,end_time,requirements,assigned_physicians,assigned_count
-COORD_20260401,M,20260401_080000,20260401_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"ZhaoWei, Liangxiyun",2
-Surgery4_20260401,D,20260401_080000,20260401_093000,department:ENT/role:Second_line:1人,HeLiuqing,1
-PC_20260401,M,20260401_080000,20260401_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, ChenZhuangyuan",3
-PAC_20260401,W,20260401_080000,20260401_120000,role:First_line:1人,Yangxin,1
-OR2_20260401,W,20260401_080000,20260401_120000,role:Third_line:1人; role:First_line:1人; department:ENT/role:Second_line:3人,"Zhaoyaohua(19), Chenyiyang, HeLiuqing, ShiTaoli, LiHechun",5
-NC_A_20260401,M,20260401_080000,20260401_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"XuXuebing, JianChaojun, Chenyun(21), JiangTao",4
-ROT_M_20260401,M,20260401_080000,20260401_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Huangshiwei, ZhangJiayi, ChenChao",4
+COORD_20260401,M,20260401_080000,20260401_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"ChenChao, Yangyue",2
+Surgery4_20260401,D,20260401_080000,20260401_093000,department:ENT/role:Second_line:1人,ShiTaoli,1
+PC_20260401,M,20260401_080000,20260401_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, Liangxiyun",3
+PAC_20260401,W,20260401_080000,20260401_120000,role:First_line:1人,Zhaoyaohua(19),1
+OR2_20260401,W,20260401_080000,20260401_120000,role:Third_line:1人; role:First_line:1人; department:ENT/role:Second_line:3人,"Qixiaodi(19), Guyin, HeLiuqing, ShiTaoli, ChenZhuangyuan",5
+NC_A_20260401,M,20260401_080000,20260401_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"Xijiao, YuYang, Chenyun(21), ShiXiaoyong",4
+ROT_M_20260401,M,20260401_080000,20260401_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), ShiTaoli, XingTingting, ChenXiaowei",4
 Consultation3_20260401,D,20260401_080000,20260401_093000,department:PS/role:First_line:1人,Xushaodan,1
 Consultation1_20260401,D,20260401_080000,20260401_100000,department:THO/role:First_line:1人,Gupan(19),1
-CR2_20260401,W,20260401_080000,20260401_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"CheWei, Tanjiaqi, Xushaodan, ZhangJiayi",4
-CR1_20260401,W,20260401_080000,20260401_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Guyin, XingTingting",3
-DC_20260401,M,20260401_080000,20260401_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenZhuangyuan, LiMin, YanXia, FeiShoujun, Wangbojie",35
-COORD_W_20260401,W,20260401_080000,20260401_120000,role:Third_line:1人,Liangxiyun,1
+CR2_20260401,W,20260401_080000,20260401_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"Chenyiyang, Tanjiaqi, Xushaodan, Yangxin",4
+CR1_20260401,W,20260401_080000,20260401_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), XingTingting, Liulinlin",3
+DC_20260401,M,20260401_080000,20260401_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenZhuangyuan, LiMin, YanXia, Yangyue, FeiShoujun, Wangbojie",35
+COORD_W_20260401,W,20260401_080000,20260401_120000,role:Third_line:1人,ChenChao,1
 Consultation4_20260401,D,20260401_093000,20260401_110000,department:GI/role:First_line:1人,Tanjiaqi,1
 Surgery5_20260401,D,20260401_093000,20260401_110000,department:ENT/role:Second_line:1人,HeLiuqing,1
 Consultation2_20260401,D,20260401_100000,20260401_120000,department:OBS/role:First_line:1人,XingTingting,1
 Consultation5_20260401,D,20260401_110000,20260401_120000,department:PS/role:First_line:1人,Xushaodan,1
 Surgery6_20260401,D,20260401_110000,20260401_120000,department:ENT/role:Second_line:1人,HeLiuqing,1
-LS2_20260401,M,20260401_140000,20260401_220000,role:Second_line:1人; role:Third_line:2人,"Yangxin, ChangYunhua, ChenZhuangyuan",3
-LS2_W_20260401,W,20260401_140000,20260401_180000,role:Third_line:2人,"ChangYunhua, ChenZhuangyuan",2
-S5_ON_20260401,M,20260401_170000,20260402_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanShuFat, WangXiaolei",2
-S4_ON_20260401,M,20260401_170000,20260402_080000,role:Fourth_line:1人,JinDan,1
-NC_20260401,M,20260401_170000,20260402_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, WangChunyan, Chenyun(21), FeiShoujun",4
-CON_ON_20260401,M,20260401_170000,20260402_080000,position:Consultant:1人,NiuQiang,1
-CON_HK_ON_20260401,M,20260401_170000,20260402_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-CARD_ON_20260401,M,20260401_170000,20260402_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"HeLiuqing, Wumingjian(21), Yangyue",3
-AC_ON_20260401,M,20260401_170000,20260402_080000,position:Associate_Consultant:1人,LiMin,1
-ACP_ON_20260401,M,20260401_170000,20260402_080000,title:Associate_Chief_Physician:1人,ChenXiaowei,1
-COORD_A_20260401,M,20260401_190000,20260402_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"Chenyiyang, FeiShoujun",2
-CARD_ON_D_20260401,D,20260401_220000,20260402_060000,title:Attending_Physician:1人,HeLiuqing,1
-CARD_ON_W_20260401,W,20260401_220000,20260402_060000,identity:Rotating_Physician:1人; title:Attending_Physician:1人,"HeLiuqing, Wumingjian(21)",2
-S5_ON_W_20260401,W,20260401_220000,20260402_060000,position:Consultant:1人,WangXiaolei,1
+LS2_20260401,M,20260401_140000,20260401_220000,role:Second_line:1人; role:Third_line:2人,"XingTingting, Liangxiyun, Mujingjing",3
+LS2_W_20260401,W,20260401_140000,20260401_180000,role:Third_line:2人,"Liangxiyun, Mujingjing",2
+S5_ON_20260401,M,20260401_170000,20260402_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, WangXiaolei",2
+S4_ON_20260401,M,20260401_170000,20260402_080000,role:Fourth_line:1人,JiangTao,1
+NC_20260401,M,20260401_170000,20260402_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"WangXiaolei, ZhaoWei, Chenyun(21), FeiShoujun",4
+CON_ON_20260401,M,20260401_170000,20260402_080000,position:Consultant:1人,XuXuebing,1
+CON_HK_ON_20260401,M,20260401_170000,20260402_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+CARD_ON_20260401,M,20260401_170000,20260402_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Chenyiyang, Chenyun(21), Yangyue",3
+AC_ON_20260401,M,20260401_170000,20260402_080000,position:Associate_Consultant:1人,GaoShenshan,1
+ACP_ON_20260401,M,20260401_170000,20260402_080000,title:Associate_Chief_Physician:1人,LiMin,1
+COORD_A_20260401,M,20260401_190000,20260402_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"ZhaoWei, Liangxiyun",2
+CARD_ON_D_20260401,D,20260401_220000,20260402_060000,title:Attending_Physician:1人,Chenyiyang,1
+CARD_ON_W_20260401,W,20260401_220000,20260402_060000,identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Chenyiyang, Chenyun(21)",2
+S5_ON_W_20260401,W,20260401_220000,20260402_060000,position:Consultant:1人,NiuQiang,1
 Surgery4_20260402,D,20260402_080000,20260402_093000,department:ENT/role:Second_line:1人,HeLiuqing,1
-ROT_M_20260402,M,20260402_080000,20260402_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"HeLiuqing, Xushaodan, Zhuchujun(21), ChenChao",4
-PC_W_20260402,W,20260402_080000,20260402_120000,role:Second_line:1人; role:First_line:1人,"Yiaoxue(19), Liulinlin",2
-PC_20260402,M,20260402_080000,20260402_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Yiaoxue(19), CheWei, Liulinlin",3
-OR3_20260402,W,20260402_080000,20260402_120000,role:Third_line:1人; role:First_line:1人; department:HBP/role:Second_line:3人,"Zhaoyaohua(19), Huangshiwei, Tanjiaqi, Yangxin, Liangxiyun",5
-OR2_20260402,W,20260402_080000,20260402_120000,role:Third_line:1人; role:First_line:1人; department:ENT/role:Second_line:3人,"Qixiaodi(19), HeLiuqing, Wangyanping, Xijiao, ChangYunhua",5
+ROT_M_20260402,M,20260402_080000,20260402_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"HeLiuqing, ZhangJiayi, Zhuchujun(21), Yangyue",4
+PC_W_20260402,W,20260402_080000,20260402_120000,role:Second_line:1人; role:First_line:1人,"Yiaoxue(19), JianChaojun",2
+PC_20260402,M,20260402_080000,20260402_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Yiaoxue(19), JianChaojun, JiangTao",3
+OR3_20260402,W,20260402_080000,20260402_120000,role:Third_line:1人; role:First_line:1人; department:HBP/role:Second_line:3人,"Renshuiyuan(19), ZhangJiayi, Xijiao, YuYang, LiHechun",5
+OR2_20260402,W,20260402_080000,20260402_120000,role:Third_line:1人; role:First_line:1人; department:ENT/role:Second_line:3人,"Qixiaodi(19), Chenyiyang, HeLiuqing, Wangweixuan, LiMin",5
 Consultation3_20260402,D,20260402_080000,20260402_093000,department:PS/role:First_line:1人,Xushaodan,1
-ENDO_20260402,W,20260402_080000,20260402_120000,role:First_line:1人,Renshuiyuan(19),1
-DC_20260402,M,20260402_080000,20260402_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, Liulinlin, Xijiao, YuYang, ChenChao, JiangTao, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenZhuangyuan, FeiShoujun, Wangbojie",35
-Surgery7_20260402,D,20260402_080000,20260402_093000,department:HBP/role:Second_line:1人,Tanjiaqi,1
+ENDO_20260402,W,20260402_080000,20260402_120000,role:First_line:1人,Guyin,1
+DC_20260402,M,20260402_080000,20260402_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"NiuQiang, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, GaoShenshan, JiangTao, JinDan, LiHechun, Liangxiyun, Mujingjing, ChenXiaowei, LiMin, FeiShoujun, Wangbojie",35
+Surgery7_20260402,D,20260402_080000,20260402_093000,department:HBP/role:Second_line:1人,ZhangJiayi,1
 Consultation1_20260402,D,20260402_080000,20260402_100000,department:THO/role:First_line:1人,Gupan(19),1
-CR2_20260402,W,20260402_080000,20260402_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"ShiTaoli, Wangweixuan, Xushaodan, ZhangJiayi",4
-CR1_20260402,W,20260402_080000,20260402_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Wangyingzi, XingTingting",3
-NC_A_20260402,M,20260402_080000,20260402_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"Chenyiyang, WangChunyan, Chenyun(21), JiangTao",4
-Surgery8_20260402,D,20260402_093000,20260402_110000,department:HBP/role:Second_line:1人,Huangshiwei,1
+CR2_20260402,W,20260402_080000,20260402_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"CheWei, Huangshiwei, Tanjiaqi, Xushaodan",4
+CR1_20260402,W,20260402_080000,20260402_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Wangyanping, Liulinlin",3
+NC_A_20260402,M,20260402_080000,20260402_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"Yangxin, Chenyun(21), ChenChao, ShiXiaoyong",4
+Surgery8_20260402,D,20260402_093000,20260402_110000,department:HBP/role:Second_line:1人,ZhangJiayi,1
 Surgery5_20260402,D,20260402_093000,20260402_110000,department:ENT/role:Second_line:1人,HeLiuqing,1
-Consultation4_20260402,D,20260402_093000,20260402_110000,department:GI/role:First_line:1人,ZhangJiayi,1
-Consultation2_20260402,D,20260402_100000,20260402_120000,department:OBS/role:First_line:1人,XingTingting,1
+Consultation4_20260402,D,20260402_093000,20260402_110000,department:GI/role:First_line:1人,Tanjiaqi,1
+Consultation2_20260402,D,20260402_100000,20260402_120000,department:OBS/role:First_line:1人,Wangyanping,1
 PC_D_20260402,D,20260402_100000,20260402_120000,role:First_line:1人,Yiaoxue(19),1
 Consultation5_20260402,D,20260402_110000,20260402_120000,department:PS/role:First_line:1人,Xushaodan,1
-Surgery6_20260402,D,20260402_110000,20260402_120000,department:ENT/role:Second_line:1人,HeLiuqing,1
-Surgery9_20260402,D,20260402_110000,20260402_120000,department:HBP/role:Second_line:1人,Tanjiaqi,1
-LS1_20260402,M,20260402_120000,20260402_200000,identity:Team_Leader:1人; identity:Deputy_Team_Leader:1人; role:First_line:1人,"WangXiaolei, Zhoubaobu(19), YanXia",3
-LS1_W_20260402,W,20260402_120000,20260402_170000,identity:Deputy_Team_Leader:1人; role:First_line:1人,"Zhoubaobu(19), YanXia",2
+Surgery6_20260402,D,20260402_110000,20260402_120000,department:ENT/role:Second_line:1人,Wangweixuan,1
+Surgery9_20260402,D,20260402_110000,20260402_120000,department:HBP/role:Second_line:1人,LiHechun,1
+LS1_20260402,M,20260402_120000,20260402_200000,identity:Team_Leader:1人; identity:Deputy_Team_Leader:1人; role:First_line:1人,"ChanYauWai, Gupan(19), JiangTao",3
+LS1_W_20260402,W,20260402_120000,20260402_170000,identity:Deputy_Team_Leader:1人; role:First_line:1人,"Gupan(19), JiangTao",2
 ROT_D_20260402,D,20260402_120000,20260402_140000,identity:Rotating_Physician:1人,Zhuchujun(21),1
-ROT_W_20260402,W,20260402_120000,20260402_170000,position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"HeLiuqing, Xushaodan, Zhuchujun(21)",3
-S5_ON_20260402,M,20260402_170000,20260403_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanShuFat, XuXuebing",2
-S4_ON_20260402,M,20260402_170000,20260403_080000,role:Fourth_line:1人,JinDan,1
-NC_20260402,M,20260402_170000,20260403_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"NiuQiang, ZhaoWei, Chenyun(21), FeiShoujun",4
+ROT_W_20260402,W,20260402_120000,20260402_170000,position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"HeLiuqing, ZhangJiayi, Zhuchujun(21)",3
+S5_ON_20260402,M,20260402_170000,20260403_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, WangXiaolei",2
+S4_ON_20260402,M,20260402_170000,20260403_080000,role:Fourth_line:1人,JiangTao,1
+NC_20260402,M,20260402_170000,20260403_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, WangChunyan, Chenyun(21), FeiShoujun",4
 CON_ON_20260402,M,20260402_170000,20260403_080000,position:Consultant:1人,XuXuebing,1
-CARD_ON_20260402,M,20260402_170000,20260403_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, Yangyue",3
-AC_ON_20260402,M,20260402_170000,20260403_080000,position:Associate_Consultant:1人,YanXia,1
+CARD_ON_20260402,M,20260402_170000,20260403_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChenZhuangyuan",3
+AC_ON_20260402,M,20260402_170000,20260403_080000,position:Associate_Consultant:1人,FeiShoujun,1
 ACP_ON_20260402,M,20260402_170000,20260403_080000,title:Associate_Chief_Physician:1人,ChenXiaowei,1
-CON_HK_ON_20260402,M,20260402_170000,20260403_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-OR3_20260403,W,20260403_080000,20260403_120000,role:Third_line:1人; role:First_line:1人; department:HBP/role:Second_line:3人,"Renshuiyuan(19), Huangshiwei, ZhangJiayi, Liangxiyun, Mujingjing",5
-Surgery7_20260403,D,20260403_080000,20260403_093000,department:HBP/role:Second_line:1人,ZhangJiayi,1
+CON_HK_ON_20260402,M,20260402_170000,20260403_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+OR3_20260403,W,20260403_080000,20260403_120000,role:Third_line:1人; role:First_line:1人; department:HBP/role:Second_line:3人,"Zhoubaobu(19), Huangshiwei, Tanjiaqi, ZhangJiayi, Liangxiyun",5
+Surgery7_20260403,D,20260403_080000,20260403_093000,department:HBP/role:Second_line:1人,Tanjiaqi,1
 Surgery1_20260403,D,20260403_080000,20260403_093000,department:THO/role:Second_line:1人,CheWei,1
-Surgery10_20260403,D,20260403_080000,20260403_093000,department:BR/role:Second_line:1人,Wangyingzi,1
-ROT_M_20260403,M,20260403_080000,20260403_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"ShiTaoli, ZhangJiayi, Zhuchujun(21), LiHechun",4
-PC_20260403,M,20260403_080000,20260403_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, ChenZhuangyuan",3
-PAC_20260403,W,20260403_080000,20260403_120000,role:First_line:1人,Qixiaodi(19),1
-OR1_20260403,W,20260403_080000,20260403_120000,role:Third_line:1人; role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人,"Zhoubaobu(19), CheWei, Wangyanping, Wangyingzi, XingTingting, ZhaoWei, YuYang, HuaShengnan",8
-Consultation3_20260403,D,20260403_080000,20260403_093000,department:PS/role:First_line:1人,Xushaodan,1
-DC_20260403,M,20260403_080000,20260403_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, HuaShengnan, JinDan, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenXiaowei, LiMin, Wangbojie",35
-NC_A_20260403,M,20260403_080000,20260403_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ChanShuFat, Guyin, Chenyun(21), FeiShoujun",4
+Surgery10_20260403,D,20260403_080000,20260403_093000,department:BR/role:Second_line:1人,Chenyiyang,1
+ROT_M_20260403,M,20260403_080000,20260403_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"HeLiuqing, XingTingting, Zhuchujun(21), LiHechun",4
+PC_20260403,M,20260403_080000,20260403_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, YuYang",3
+PAC_20260403,W,20260403_080000,20260403_120000,role:First_line:1人,Xijiao,1
+OR1_20260403,W,20260403_080000,20260403_120000,role:Third_line:1人; role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人,"Yiaoxue(19), CheWei, Chenyiyang, HeLiuqing, Wangyingzi, ZhaoWei, Liulinlin, GaoShenshan",8
+Consultation3_20260403,D,20260403_080000,20260403_093000,department:PS/role:First_line:1人,ShiTaoli,1
+DC_20260403,M,20260403_080000,20260403_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, ShiTaoli, Tanjiaqi, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, GaoShenshan, WangChunyan, ChenChao, HuaShengnan, LiHechun, Liangxiyun, Mujingjing, ChenZhuangyuan, YanXia, FeiShoujun, Wangbojie",35
+NC_A_20260403,M,20260403_080000,20260403_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"JianChaojun, Chenyun(21), ChangYunhua, Wangbojie",4
 Consultation1_20260403,D,20260403_080000,20260403_100000,department:THO/role:First_line:1人,Gupan(19),1
-CR2_20260403,W,20260403_080000,20260403_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"Chenyiyang, Tanjiaqi, Xushaodan, Yangxin",4
-CR1_20260403,W,20260403_080000,20260403_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Wangweixuan, Xijiao",3
-COORD_W_20260403,W,20260403_080000,20260403_120000,role:Third_line:1人,ChangYunhua,1
-COORD_20260403,M,20260403_080000,20260403_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"JianChaojun, ChangYunhua",2
-Surgery2_20260403,D,20260403_093000,20260403_110000,department:THO/role:Second_line:1人,CheWei,1
+CR2_20260403,W,20260403_080000,20260403_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"HeXin, ShiTaoli, Xushaodan, Yangxin",4
+CR1_20260403,W,20260403_080000,20260403_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), XingTingting, Mujingjing",3
+COORD_W_20260403,W,20260403_080000,20260403_120000,role:Third_line:1人,FeiShoujun,1
+COORD_20260403,M,20260403_080000,20260403_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"Wangweixuan, FeiShoujun",2
+Surgery2_20260403,D,20260403_093000,20260403_110000,department:THO/role:Second_line:1人,Wangyingzi,1
 Surgery8_20260403,D,20260403_093000,20260403_110000,department:HBP/role:Second_line:1人,ZhangJiayi,1
-Consultation4_20260403,D,20260403_093000,20260403_110000,department:GI/role:First_line:1人,Tanjiaqi,1
-Surgery11_20260403,D,20260403_093000,20260403_110000,department:BR/role:Second_line:1人,Wangyanping,1
-Consultation2_20260403,D,20260403_100000,20260403_120000,department:OBS/role:First_line:1人,Wangweixuan,1
+Consultation4_20260403,D,20260403_093000,20260403_110000,department:GI/role:First_line:1人,HeXin,1
+Surgery11_20260403,D,20260403_093000,20260403_110000,department:BR/role:Second_line:1人,ZhaoWei,1
+Consultation2_20260403,D,20260403_100000,20260403_120000,department:OBS/role:First_line:1人,XingTingting,1
 Consultation5_20260403,D,20260403_110000,20260403_120000,department:PS/role:First_line:1人,Xushaodan,1
-Surgery12_20260403,D,20260403_110000,20260403_120000,department:BR/role:Second_line:1人,Wangyanping,1
+Surgery12_20260403,D,20260403_110000,20260403_120000,department:BR/role:Second_line:1人,HeLiuqing,1
 Surgery3_20260403,D,20260403_110000,20260403_120000,department:THO/role:Second_line:1人,CheWei,1
-Surgery9_20260403,D,20260403_110000,20260403_120000,department:HBP/role:Second_line:1人,Huangshiwei,1
+Surgery9_20260403,D,20260403_110000,20260403_120000,department:HBP/role:Second_line:1人,Tanjiaqi,1
 ROT_D_20260403,D,20260403_120000,20260403_140000,identity:Rotating_Physician:1人,Zhuchujun(21),1
-ROT_W_20260403,W,20260403_120000,20260403_170000,position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"ShiTaoli, ZhangJiayi, Zhuchujun(21)",3
-NC_20260403,M,20260403_170000,20260404_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), ShiXiaoyong, FeiShoujun",4
-S5_ON_20260403,M,20260403_170000,20260404_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, XuXuebing",2
-CON_ON_20260403,M,20260403_170000,20260404_080000,position:Consultant:1人,NiuQiang,1
-S4_ON_20260403,M,20260403_170000,20260404_080000,role:Fourth_line:1人,JinDan,1
-CARD_ON_20260403,M,20260403_170000,20260404_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"XingTingting, Quqizhuoga(21), YanXia",3
-ACP_ON_20260403,M,20260403_170000,20260404_080000,title:Associate_Chief_Physician:1人,ChenXiaowei,1
-CON_HK_ON_20260403,M,20260403_170000,20260404_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-AC_ON_20260403,M,20260403_170000,20260404_080000,position:Associate_Consultant:1人,GaoShenshan,1
-COORD_A_20260403,M,20260403_190000,20260404_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"YuYang, LiHechun",2
-CARD_ON_D_20260403,D,20260403_220000,20260404_060000,title:Attending_Physician:1人,XingTingting,1
-CARD_ON_W_20260403,W,20260403_220000,20260404_060000,identity:Rotating_Physician:1人; title:Attending_Physician:1人,"XingTingting, Quqizhuoga(21)",2
+ROT_W_20260403,W,20260403_120000,20260403_170000,position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"HeLiuqing, XingTingting, Zhuchujun(21)",3
+NC_20260403,M,20260403_170000,20260404_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"NiuQiang, ZhaoWei, Chenyun(21), FeiShoujun",4
+S5_ON_20260403,M,20260403_170000,20260404_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanYauWai, XuXuebing",2
+CON_ON_20260403,M,20260403_170000,20260404_080000,position:Consultant:1人,WangXiaolei,1
+S4_ON_20260403,M,20260403_170000,20260404_080000,role:Fourth_line:1人,HuaShengnan,1
+CARD_ON_20260403,M,20260403_170000,20260404_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Wangweixuan, Lianyujun(21), Yangyue",3
+ACP_ON_20260403,M,20260403_170000,20260404_080000,title:Associate_Chief_Physician:1人,LiMin,1
+CON_HK_ON_20260403,M,20260403_170000,20260404_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+AC_ON_20260403,M,20260403_170000,20260404_080000,position:Associate_Consultant:1人,YanXia,1
+COORD_A_20260403,M,20260403_190000,20260404_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"JianChaojun, ChangYunhua",2
+CARD_ON_D_20260403,D,20260403_220000,20260404_060000,title:Attending_Physician:1人,Wangweixuan,1
+CARD_ON_W_20260403,W,20260403_220000,20260404_060000,identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Wangweixuan, Lianyujun(21)",2
 S5_ON_W_20260403,W,20260403_220000,20260404_060000,position:Consultant:1人,XuXuebing,1
-CARD_ON_WE_20260404,M,20260404_080000,20260404_200000,title:Chief_Physician:1人,ChanYauWai,1
-NC_A_20260404,M,20260404_080000,20260404_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), LiMin, ShiXiaoyong",4
-S4_ON_WE_20260404,M,20260404_080000,20260404_200000,role:Fourth_line:1人,JiangTao,1
-CARD_ON_WE_20260405,M,20260405_080000,20260405_200000,title:Chief_Physician:1人,ChanShuFat,1
+CARD_ON_WE_20260404,M,20260404_080000,20260404_200000,title:Chief_Physician:1人,WangXiaolei,1
+NC_A_20260404,M,20260404_080000,20260404_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, WangChunyan, Chenyun(21), LiMin",4
+S4_ON_WE_20260404,M,20260404_080000,20260404_200000,role:Fourth_line:1人,JinDan,1
+CARD_ON_WE_20260405,M,20260405_080000,20260405_200000,title:Chief_Physician:1人,XuXuebing,1
 S4_ON_WE_20260405,M,20260405_080000,20260405_200000,role:Fourth_line:1人,HuaShengnan,1
-PC_20260406,M,20260406_080000,20260406_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhaoyaohua(19), JianChaojun, LiMin",3
-PAC_20260406,W,20260406_080000,20260406_120000,role:First_line:1人,Renshuiyuan(19),1
-OR3_20260406,W,20260406_080000,20260406_120000,role:Third_line:1人; role:First_line:1人; department:HBP/role:Second_line:3人,"Qixiaodi(19), Huangshiwei, YuYang, Mujingjing, ChangYunhua",5
-OR1_20260406,W,20260406_080000,20260406_120000,role:Third_line:1人; role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人,"Zhoubaobu(19), CheWei, Chenyiyang, HeLiuqing, Wangyingzi, XingTingting, Xijiao, Liangxiyun",8
-COORD_20260406,M,20260406_080000,20260406_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"Wangweixuan, FeiShoujun",2
-CR2_20260406,W,20260406_080000,20260406_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"ShiTaoli, Tanjiaqi, Wangyanping, ZhangJiayi",4
-CR1_20260406,W,20260406_080000,20260406_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Guyin, Yangyue",3
-COORD_W_20260406,W,20260406_080000,20260406_120000,role:Third_line:1人,FeiShoujun,1
-PC_W_20260406,W,20260406_080000,20260406_120000,role:Second_line:1人; role:First_line:1人,"Zhaoyaohua(19), JianChaojun",2
-DC_20260406,M,20260406_080000,20260406_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, ChenChao, JiangTao, Liangxiyun, Mujingjing, ChangYunhua, LiMin, ShiXiaoyong, Yangyue, Wangbojie",35
-ROT_M_20260406,M,20260406_080000,20260406_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), XingTingting, ZhangJiayi, Liulinlin",4
-LS2_W_20260406,W,20260406_140000,20260406_180000,role:Third_line:2人,"LiHechun, ChenZhuangyuan",2
-LS2_20260406,M,20260406_140000,20260406_220000,role:Second_line:1人; role:Third_line:2人,"XingTingting, LiHechun, ChenZhuangyuan",3
-ACP_ON_20260406,M,20260406_170000,20260407_080000,title:Associate_Chief_Physician:1人,FeiShoujun,1
-AC_ON_20260406,M,20260406_170000,20260407_080000,position:Associate_Consultant:1人,LiMin,1
-CARD_ON_20260406,M,20260406_170000,20260407_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, YanXia",3
-CON_HK_ON_20260406,M,20260406_170000,20260407_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-CON_ON_20260406,M,20260406_170000,20260407_080000,position:Consultant:1人,WangXiaolei,1
-NC_20260406,M,20260406_170000,20260407_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), FeiShoujun, Wangbojie",4
-S4_ON_20260406,M,20260406_170000,20260407_080000,role:Fourth_line:1人,JiangTao,1
-S5_ON_20260406,M,20260406_170000,20260407_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanShuFat, NiuQiang",2
-COORD_A_20260406,M,20260406_190000,20260407_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"JianChaojun, Liulinlin",2
-ROT_M_20260407,M,20260407_080000,20260407_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Huangshiwei, ShiTaoli, LiHechun",4
-PC_20260407,M,20260407_080000,20260407_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, JinDan",3
-OR1_20260407,W,20260407_080000,20260407_120000,role:Third_line:1人; role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人,"CheWei, Chenyiyang, Huangshiwei, JianChaojun, Wangweixuan, Yangxin, Liulinlin, JiangTao",8
-OBS_D_20260407,W,20260407_080000,20260407_120000,role:Second_line:1人; role:Third_line:1人,"Wangyanping, Liangxiyun",2
-NC_A_20260407,M,20260407_080000,20260407_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"HeXin, Chenyun(21), ChenChao, ShiXiaoyong",4
-ENDO_20260407,W,20260407_080000,20260407_120000,role:First_line:1人,Yiaoxue(19),1
-CR2_20260407,W,20260407_080000,20260407_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"HeLiuqing, Tanjiaqi, ZhangJiayi, ZhaoWei",4
-EMD1_20260407,W,20260407_080000,20260407_120000,role:Second_line:1人,ShiTaoli,1
-DC_20260407,M,20260407_080000,20260407_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"NiuQiang, WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, WangChunyan, JiangTao, JinDan, Liangxiyun, Mujingjing, ChangYunhua, ChenZhuangyuan",35
-CR1_20260407,W,20260407_080000,20260407_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Wangyingzi, Xijiao",3
-EMD2_20260407,W,20260407_080000,20260407_120000,role:Third_line:1人,Mujingjing,1
-LS1_20260407,M,20260407_120000,20260407_200000,identity:Team_Leader:1人; identity:Deputy_Team_Leader:1人; role:First_line:1人,"XuXuebing, Xijiao, YanXia",3
+PC_20260406,M,20260406_080000,20260406_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Gupan(19), ShiTaoli, LiMin",3
+PAC_20260406,W,20260406_080000,20260406_120000,role:First_line:1人,Zhaoyaohua(19),1
+OR3_20260406,W,20260406_080000,20260406_120000,role:Third_line:1人; role:First_line:1人; department:HBP/role:Second_line:3人,"Qixiaodi(19), HeXin, JiangTao, LiHechun, Mujingjing",5
+OR1_20260406,W,20260406_080000,20260406_120000,role:Third_line:1人; role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人,"Renshuiyuan(19), CheWei, Chenyiyang, HeLiuqing, Wangyanping, Yangxin, YuYang, Liangxiyun",8
+COORD_20260406,M,20260406_080000,20260406_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"JianChaojun, Liulinlin",2
+CR2_20260406,W,20260406_080000,20260406_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"Huangshiwei, Tanjiaqi, Xushaodan, ZhangJiayi",4
+CR1_20260406,W,20260406_080000,20260406_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Wangyingzi, XingTingting, Xijiao",3
+COORD_W_20260406,W,20260406_080000,20260406_120000,role:Third_line:1人,Liulinlin,1
+PC_W_20260406,W,20260406_080000,20260406_120000,role:Second_line:1人; role:First_line:1人,"Gupan(19), ShiTaoli",2
+DC_20260406,M,20260406_080000,20260406_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"ChanYauWai, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, ShiTaoli, Tanjiaqi, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, HuaShengnan, JiangTao, LiHechun, Liangxiyun, Mujingjing, ChenZhuangyuan, YanXia, Yangyue, FeiShoujun, Wangbojie",35
+ROT_M_20260406,M,20260406_080000,20260406_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Guyin, Huangshiwei, ShiTaoli",4
+LS2_W_20260406,W,20260406_140000,20260406_180000,role:Third_line:2人,"ChenChao, JinDan",2
+LS2_20260406,M,20260406_140000,20260406_220000,role:Second_line:1人; role:Third_line:2人,"Tanjiaqi, ChenChao, JinDan",3
+AC_ON_20260406,M,20260406_170000,20260407_080000,position:Associate_Consultant:1人,YanXia,1
+ACP_ON_20260406,M,20260406_170000,20260407_080000,title:Associate_Chief_Physician:1人,LiMin,1
+CARD_ON_20260406,M,20260406_170000,20260407_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChangYunhua",3
+CON_HK_ON_20260406,M,20260406_170000,20260407_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+CON_ON_20260406,M,20260406_170000,20260407_080000,position:Consultant:1人,XuXuebing,1
+NC_20260406,M,20260406_170000,20260407_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), ShiXiaoyong, FeiShoujun",4
+S4_ON_20260406,M,20260406_170000,20260407_080000,role:Fourth_line:1人,HuaShengnan,1
+S5_ON_20260406,M,20260406_170000,20260407_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, WangXiaolei",2
+COORD_A_20260406,M,20260406_190000,20260407_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"Liulinlin, Yangyue",2
+ROT_M_20260407,M,20260407_080000,20260407_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), ShiTaoli, Xushaodan, LiHechun",4
+PC_20260407,M,20260407_080000,20260407_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, ChangYunhua",3
+OR1_20260407,W,20260407_080000,20260407_120000,role:Third_line:1人; role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人,"Zhoubaobu(19), CheWei, Chenyiyang, ShiTaoli, Wangweixuan, Yangxin, Xijiao, Mujingjing",8
+OBS_D_20260407,W,20260407_080000,20260407_120000,role:Second_line:1人; role:Third_line:1人,"Huangshiwei, JinDan",2
+NC_A_20260407,M,20260407_080000,20260407_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"XuXuebing, HeLiuqing, Liulinlin, Chenyun(21)",4
+ENDO_20260407,W,20260407_080000,20260407_120000,role:First_line:1人,HeXin,1
+DC_20260407,M,20260407_080000,20260407_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"Gupan(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, GaoShenshan, WangChunyan, ChenChao, JinDan, Liangxiyun, Mujingjing, ChenZhuangyuan, YanXia, FeiShoujun, Wangbojie",35
+EMD1_20260407,W,20260407_080000,20260407_120000,role:Second_line:1人,XingTingting,1
+CR2_20260407,W,20260407_080000,20260407_120000,identity:Junior_Physician:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人,"Tanjiaqi, Wangyanping, Xushaodan, ZhangJiayi",4
+CR1_20260407,W,20260407_080000,20260407_120000,identity:Core_Member:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人,"Gupan(19), Wangyingzi, FeiShoujun",3
+CARD_ON__W_20260407,W,20260407_080000,20260407_170000,role:Cardiac_On_call:1人,YanXia,1
+EMD2_20260407,W,20260407_080000,20260407_120000,role:Third_line:1人,YuYang,1
+LS1_20260407,M,20260407_120000,20260407_200000,identity:Team_Leader:1人; identity:Deputy_Team_Leader:1人; role:First_line:1人,"Xijiao, ShiXiaoyong, YanXia",3
+S5_ON_20260407,M,20260407_170000,20260408_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, WangXiaolei",2
 S4_ON_20260407,M,20260407_170000,20260408_080000,role:Fourth_line:1人,HuaShengnan,1
-S5_ON_20260407,M,20260407_170000,20260408_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanShuFat, NiuQiang",2
-NC_20260407,M,20260407_170000,20260408_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, WangChunyan, Chenyun(21), FeiShoujun",4
-CON_ON_20260407,M,20260407_170000,20260408_080000,position:Consultant:1人,WangXiaolei,1
-CON_HK_ON_20260407,M,20260407_170000,20260408_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-ACP_ON_20260407,M,20260407_170000,20260408_080000,title:Associate_Chief_Physician:1人,LiMin,1
-CARD_ON_20260407,M,20260407_170000,20260408_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, Yangyue",3
-AC_ON_20260407,M,20260407_170000,20260408_080000,position:Associate_Consultant:1人,GaoShenshan,1
-COORD_20260408,M,20260408_080000,20260408_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"Xijiao, Wangbojie",2
-DC_20260408,M,20260408_080000,20260408_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"ChanShuFat, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, Xijiao, YuYang, GaoShenshan, HuaShengnan, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenXiaowei, ChenZhuangyuan, LiMin, YanXia, Yangyue",35
-NC_A_20260408,M,20260408_080000,20260408_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"CheWei, Liulinlin, WangChunyan, Chenyun(21)",4
-PC_20260408,M,20260408_080000,20260408_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, Liangxiyun",3
-ROT_M_20260408,M,20260408_080000,20260408_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Guyin, HeLiuqing, Wangyanping",4
+NC_20260407,M,20260407_170000,20260408_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ChanYauWai, ZhaoWei, Chenyun(21), FeiShoujun",4
+CON_ON_20260407,M,20260407_170000,20260408_080000,position:Consultant:1人,NiuQiang,1
+CON_HK_ON_20260407,M,20260407_170000,20260408_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+AC_ON_20260407,M,20260407_170000,20260408_080000,position:Associate_Consultant:1人,YanXia,1
+ACP_ON_20260407,M,20260407_170000,20260408_080000,title:Associate_Chief_Physician:1人,GaoShenshan,1
+CARD_ON_20260407,M,20260407_170000,20260408_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChenXiaowei",3
+COORD_20260408,M,20260408_080000,20260408_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"Yangxin, Wangbojie",2
+DC_20260408,M,20260408_080000,20260408_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Wangweixuan, Wangyanping, Wangyingzi, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, WangChunyan, ChenChao, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenXiaowei, LiMin, YanXia, Yangyue",35
+NC_A_20260408,M,20260408_080000,20260408_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"CheWei, Liulinlin, Chenyun(21), Wangbojie",4
+PC_20260408,M,20260408_080000,20260408_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, ChangYunhua",3
+ROT_M_20260408,M,20260408_080000,20260408_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Huangshiwei, ZhangJiayi, Yangyue",4
 LS2_20260408,M,20260408_140000,20260408_220000,role:Second_line:1人; role:Third_line:2人,"XingTingting, FeiShoujun, Wangbojie",3
-S5_ON_20260408,M,20260408_170000,20260409_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, WangXiaolei",2
-S4_ON_20260408,M,20260408_170000,20260409_080000,role:Fourth_line:1人,HuaShengnan,1
-NC_20260408,M,20260408_170000,20260409_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), ShiXiaoyong, FeiShoujun",4
-CON_ON_20260408,M,20260408_170000,20260409_080000,position:Consultant:1人,XuXuebing,1
-CARD_ON_20260408,M,20260408_170000,20260409_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChenXiaowei",3
-AC_ON_20260408,M,20260408_170000,20260409_080000,position:Associate_Consultant:1人,LiMin,1
-ACP_ON_20260408,M,20260408_170000,20260409_080000,title:Associate_Chief_Physician:1人,FeiShoujun,1
-CON_HK_ON_20260408,M,20260408_170000,20260409_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-COORD_A_20260408,M,20260408_190000,20260409_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"ZhaoWei, Liulinlin",2
-DC_20260409,M,20260409_080000,20260409_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, Yangxin, ZhangJiayi, Liulinlin, Xijiao, YuYang, WangChunyan, HuaShengnan, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenXiaowei, ChenZhuangyuan, LiMin, YanXia, Yangyue",35
-NC_A_20260409,M,20260409_080000,20260409_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"NiuQiang, ZhaoWei, Liulinlin, Chenyun(21)",4
-PC_20260409,M,20260409_080000,20260409_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, ChenZhuangyuan",3
-ROT_M_20260409,M,20260409_080000,20260409_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Tanjiaqi, XingTingting, Mujingjing",4
+S5_ON_20260408,M,20260408_170000,20260409_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, XuXuebing",2
+S4_ON_20260408,M,20260408_170000,20260409_080000,role:Fourth_line:1人,JiangTao,1
+NC_20260408,M,20260408_170000,20260409_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ChanYauWai, ZhaoWei, Chenyun(21), FeiShoujun",4
+CON_ON_20260408,M,20260408_170000,20260409_080000,position:Consultant:1人,NiuQiang,1
+CARD_ON_20260408,M,20260408_170000,20260409_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, YanXia",3
+AC_ON_20260408,M,20260408_170000,20260409_080000,position:Associate_Consultant:1人,ShiXiaoyong,1
+ACP_ON_20260408,M,20260408_170000,20260409_080000,title:Associate_Chief_Physician:1人,GaoShenshan,1
+CON_HK_ON_20260408,M,20260408_170000,20260409_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+COORD_A_20260408,M,20260408_190000,20260409_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"CheWei, Liulinlin",2
+DC_20260409,M,20260409_080000,20260409_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, LiHechun, Mujingjing, ChangYunhua, ChenXiaowei, ChenZhuangyuan, LiMin, ShiXiaoyong, YanXia, Yangyue",35
+NC_A_20260409,M,20260409_080000,20260409_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"XuXuebing, ZhaoWei, Liulinlin, Chenyun(21)",4
+PC_20260409,M,20260409_080000,20260409_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, Liangxiyun",3
+ROT_M_20260409,M,20260409_080000,20260409_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Huangshiwei, ShiTaoli, Wangyingzi",4
 LS1_20260409,M,20260409_120000,20260409_200000,identity:Team_Leader:1人; identity:Deputy_Team_Leader:1人; role:First_line:1人,"Xijiao, YanXia, Wangbojie",3
-NC_20260409,M,20260409_170000,20260410_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), ShiXiaoyong, FeiShoujun",4
-S4_ON_20260409,M,20260409_170000,20260410_080000,role:Fourth_line:1人,ChenChao,1
-S5_ON_20260409,M,20260409_170000,20260410_080000,role:Fifth_line:1人; position:Consultant:1人,"NiuQiang, WangXiaolei",2
-CON_ON_20260409,M,20260409_170000,20260410_080000,position:Consultant:1人,XuXuebing,1
-AC_ON_20260409,M,20260409_170000,20260410_080000,position:Associate_Consultant:1人,YanXia,1
-CARD_ON_20260409,M,20260409_170000,20260410_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, Yangyue",3
-ACP_ON_20260409,M,20260409_170000,20260410_080000,title:Associate_Chief_Physician:1人,ChenXiaowei,1
-CON_HK_ON_20260409,M,20260409_170000,20260410_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
+NC_20260409,M,20260409_170000,20260410_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"NiuQiang, ZhaoWei, Chenyun(21), FeiShoujun",4
+S4_ON_20260409,M,20260409_170000,20260410_080000,role:Fourth_line:1人,JinDan,1
+S5_ON_20260409,M,20260409_170000,20260410_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanYauWai, NiuQiang",2
+CON_ON_20260409,M,20260409_170000,20260410_080000,position:Consultant:1人,WangXiaolei,1
+AC_ON_20260409,M,20260409_170000,20260410_080000,position:Associate_Consultant:1人,WangChunyan,1
+CARD_ON_20260409,M,20260409_170000,20260410_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChangYunhua",3
+ACP_ON_20260409,M,20260409_170000,20260410_080000,title:Associate_Chief_Physician:1人,GaoShenshan,1
+CON_HK_ON_20260409,M,20260409_170000,20260410_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
 COORD_20260410,M,20260410_080000,20260410_170000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"ZhaoWei, Wangbojie",2
-DC_20260410,M,20260410_080000,20260410_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, ShiTaoli, Tanjiaqi, Wangweixuan, Wangyanping, Wangyingzi, XingTingting, Xushaodan, ZhangJiayi, ZhaoWei, Xijiao, YuYang, WangChunyan, LiHechun, Liangxiyun, Mujingjing, ChangYunhua, ChenXiaowei, ChenZhuangyuan, LiMin, ShiXiaoyong, YanXia, Yangyue",35
-NC_A_20260410,M,20260410_080000,20260410_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"XuXuebing, ZhangJiayi, Liulinlin, Chenyun(21)",4
+DC_20260410,M,20260410_080000,20260410_200000,identity:Team_Leader:1人; role:First_line:6人; role:Second_line:2人; role:Third_line:5人; role:Fourth_line:1人; role:Cardiac_On_call:1人; identity:Core_Member:1人; identity:Junior_Physician:1人; department:THO/role:First_line:1人; department:OBS/role:First_line:1人; department:PS/role:First_line:2人; department:GI/role:First_line:1人; department:THO/role:Second_line:3人; department:BR/role:Second_line:3人; department:ENT/role:Second_line:3人; department:HBP/role:Second_line:3人,"WangXiaolei, Gupan(19), Qixiaodi(19), Renshuiyuan(19), Yiaoxue(19), Zhaoyaohua(19), Zhoubaobu(19), CheWei, Chenyiyang, Guyin, HeLiuqing, HeXin, Huangshiwei, JianChaojun, ShiTaoli, Tanjiaqi, Wangyanping, Wangyingzi, XingTingting, Xushaodan, Yangxin, ZhangJiayi, ZhaoWei, Liulinlin, Xijiao, YuYang, LiHechun, Mujingjing, ChangYunhua, ChenXiaowei, ChenZhuangyuan, LiMin, ShiXiaoyong, YanXia, Yangyue",35
+NC_A_20260410,M,20260410_080000,20260410_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ChanYauWai, ZhangJiayi, Liulinlin, Chenyun(21)",4
 PC_20260410,M,20260410_080000,20260410_120000,role:Third_line:1人; role:Second_line:1人; role:First_line:1人,"Zhoubaobu(19), CheWei, Liangxiyun",3
-ROT_M_20260410,M,20260410_080000,20260410_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), Tanjiaqi, Xushaodan, Mujingjing",4
-S5_ON_20260410,M,20260410_170000,20260411_080000,role:Fifth_line:1人; position:Consultant:1人,"ChanShuFat, XuXuebing",2
-S4_ON_20260410,M,20260410_170000,20260411_080000,role:Fourth_line:1人,JiangTao,1
-NC_20260410,M,20260410_170000,20260411_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), FeiShoujun, Wangbojie",4
-CON_ON_20260410,M,20260410_170000,20260411_080000,position:Consultant:1人,WangXiaolei,1
-CARD_ON_20260410,M,20260410_170000,20260411_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChenXiaowei",3
-AC_ON_20260410,M,20260410_170000,20260411_080000,position:Associate_Consultant:1人,YanXia,1
-ACP_ON_20260410,M,20260410_170000,20260411_080000,title:Associate_Chief_Physician:1人,GaoShenshan,1
-CON_HK_ON_20260410,M,20260410_170000,20260411_080000,position:Consultant_(Hong_Kong):1人,ChanYauWai,1
-COORD_A_20260410,M,20260410_190000,20260411_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"HeXin, Liulinlin",2
-CARD_ON_WE_20260411,M,20260411_080000,20260411_200000,title:Chief_Physician:1人,WangXiaolei,1
-NC_A_20260411,M,20260411_080000,20260411_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ChanYauWai, ZhaoWei, Chenyun(21), LiMin",4
-S4_ON_WE_20260411,M,20260411_080000,20260411_200000,role:Fourth_line:1人,JiangTao,1
+ROT_M_20260410,M,20260410_080000,20260410_170000,identity:Core_Member:1人; position:Resident_Medical_Officer:2人; identity:Rotating_Physician:1人,"Gupan(19), HeXin, ShiTaoli, Xushaodan",4
+S5_ON_20260410,M,20260410_170000,20260411_080000,role:Fifth_line:1人; position:Consultant:1人,"WangXiaolei, XuXuebing",2
+S4_ON_20260410,M,20260410_170000,20260411_080000,role:Fourth_line:1人,Wangbojie,1
+NC_20260410,M,20260410_170000,20260411_080000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"XuXuebing, ZhaoWei, Chenyun(21), FeiShoujun",4
+CON_ON_20260410,M,20260410_170000,20260411_080000,position:Consultant:1人,NiuQiang,1
+CARD_ON_20260410,M,20260410_170000,20260411_080000,role:Cardiac_On_call:1人; identity:Rotating_Physician:1人; title:Attending_Physician:1人,"Gupan(19), Mujingjing, ChenZhuangyuan",3
+AC_ON_20260410,M,20260410_170000,20260411_080000,position:Associate_Consultant:1人,FeiShoujun,1
+ACP_ON_20260410,M,20260410_170000,20260411_080000,title:Associate_Chief_Physician:1人,ChenXiaowei,1
+CON_HK_ON_20260410,M,20260410_170000,20260411_080000,position:Consultant_(Hong_Kong):1人,ChanShuFat,1
+COORD_A_20260410,M,20260410_190000,20260411_080000,position:Senior_Medical_Officer:1人; role:Third_line:1人,"ZhaoWei, Liulinlin",2
+CARD_ON_WE_20260411,M,20260411_080000,20260411_200000,title:Chief_Physician:1人,XuXuebing,1
+NC_A_20260411,M,20260411_080000,20260411_180000,identity:Team_Leader:1人; role:On_call_Trainee:1人; role:Second_line:1人; role:Third_line:1人,"ZhaoWei, Chenyun(21), LiMin, ShiXiaoyong",4
+S4_ON_WE_20260411,M,20260411_080000,20260411_200000,role:Fourth_line:1人,Wangbojie,1
 CARD_ON_WE_20260412,M,20260412_080000,20260412_200000,title:Chief_Physician:1人,ChanShuFat,1
-S4_ON_WE_20260412,M,20260412_080000,20260412_200000,role:Fourth_line:1人,FeiShoujun,1
+S4_ON_WE_20260412,M,20260412_080000,20260412_200000,role:Fourth_line:1人,WangXiaolei,1

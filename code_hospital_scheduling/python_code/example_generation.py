@@ -1,8 +1,10 @@
 import os
 import uuid
+from pathlib import Path
 import pandas as pd
 from datetime import datetime, timedelta
-from main import *
+from shift_decompress import *
+from rule_generation import write_rules
 
 def filter_shift_by_week(df, target_n, verbose=True):
     """
@@ -429,12 +431,13 @@ def build_case_from_base(df_base, start_date, end_date, target_n, tmp_dir=None):
 
 
 if __name__ == "__main__":
-    shift_xlsx = "shift学术版.xlsx"
-    physician_xlsx = "physician学术版.xlsx"
+    source_dir = Path(__file__).resolve().parent
+    project_dir = source_dir.parent
+    shift_xlsx = source_dir / "shift学术版.xlsx"
+    physician_xlsx = source_dir / "physician学术版.xlsx"
 
     out_dirs = [
-        "C:/AA_academia/A_hospital_scheduling/code_hospital_scheduling/cpp_code/input/example",
-        "C:/AA_academia/A_hospital_scheduling/code_hospital_scheduling/solver_code/input"
+        source_dir / "example_data",
     ]
 
     # full 保持原行为；其余算例走抽样 + 截断
@@ -488,8 +491,7 @@ if __name__ == "__main__":
             m_types = df_shift.loc[df_shift["type"] == "M", "project_id"].nunique()
             print(f"  保留 M 类型数={m_types}  实际行数={actual_n}")
 
-        for d in out_dirs:
-            df_shift.to_csv(os.path.join(d, f"shift{suffix}.csv"), index=False)
+        df_shift = format_shift_columns(df_shift)
 
         key = (start, end)
         if key not in phys_cache:
@@ -498,7 +500,10 @@ if __name__ == "__main__":
             )
         df_physician = phys_cache[key]
         for d in out_dirs:
+            rules, report = write_rules(df_shift, df_physician, d, suffix)
+            df_shift.to_csv(os.path.join(d, f"shift{suffix}.csv"), index=False)
             df_physician.to_csv(os.path.join(d, f"physician{suffix}.csv"), index=False)
+            print(f"  rules 行数={len(rules)} 分类={report['counts']} 联合可行性已验证")
 
         weeks = (
             sorted(df_shift["week_id"].dropna().astype(int).unique().tolist())

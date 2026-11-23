@@ -192,7 +192,9 @@ def build_formula_model(doctors, shifts, matches, rules, config, *,
 
 def run_single_case(name, base_config, *, enable_special_constraints=True):
     suffix = "" if name == "full" else f"_{name}"
-    input_dir = Path(base_config.get("input_dir", "input"))
+    # input_dir = Path(base_config.get("input_dir", Path(__file__).resolve().parent / "input"))
+    input_dir = Path("C:/AA_academia/A_hk_hospital/code_hospital_scheduling/python_code/example_data")
+
     config = {
         "output_dir": RESULT_DIR,
         **base_config,

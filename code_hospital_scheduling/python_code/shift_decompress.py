@@ -13,6 +13,18 @@ def validate_shift_data(df):
     errors = []
     warnings = []
 
+    # 允许末尾分号，但技能、人数和职责必须逐项对应。
+    for _, row in df.iterrows():
+        fields = {}
+        for field in ("res_skill", "res_num", "res_label"):
+            value = row.get(field)
+            items = [] if pd.isna(value) else str(value).replace("；", ";").strip().rstrip(";").split(";")
+            fields[field] = items
+        if len({len(items) for items in fields.values()}) != 1 or any(
+            not str(item).strip() for items in fields.values() for item in items
+        ) or not fields["res_skill"]:
+            errors.append(f"[{row.get('type')} {row['id']}] 技能、人数、角色标签项数不一致或存在空项")
+
     # 按层级分桶，id 在同层内应唯一
     m_rows, w_rows, d_rows = {}, {}, {}
     for _, row in df.iterrows():
@@ -181,9 +193,40 @@ def validate_shift_data(df):
     return errors, warnings
 
 
+def format_shift_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """将人数和角色列输出为带尾部分号的字符串，兼容原有无尾分号格式。"""
+    result = df.copy()
+    for column in ("res_num", "res_label"):
+        values = []
+        for index, value in result[column].items():
+            if pd.isna(value):
+                raise ValueError(f"行 {index} 的 {column} 为空")
+            items = str(value).replace("；", ";").strip().rstrip(";").split(";")
+            items = [item.strip() for item in items]
+            if not all(items):
+                raise ValueError(f"行 {index} 的 {column} 存在空项")
+            if column == "res_num":
+                numbers = [float(item) for item in items]
+                if any(not number.is_integer() or number <= 0 for number in numbers):
+                    raise ValueError(f"行 {index} 的 res_num 必须是正整数")
+                items = [str(int(number)) for number in numbers]
+            values.append(";".join(items) + ";")
+        result[column] = pd.Series(values, index=result.index, dtype=object)
+    return result
+
+
 def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.DataFrame:
     # 读取原始数据
     df = pd.read_excel(file_path)
+
+    # 不同层级可以使用同一班次类别名，展开后的实例 ID 必须全局唯一。
+    levels_by_id = df.groupby("id")["type"].nunique()
+    shared_ids = set(levels_by_id[levels_by_id > 1].index.astype(str))
+
+    def instance_id(template_id, level, date):
+        template_id = str(template_id)
+        prefix = f"{template_id}__{level}" if template_id in shared_ids and level != "M" else template_id
+        return f"{prefix}_{date.strftime('%Y%m%d')}"
 
     # 【简化】：输入固定为 _HHMMSS 格式，直接切片跳过下划线并插入冒号
     for col in ['begin_time', 'end_time']:
@@ -241,7 +284,7 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
             for d in matched_dates:
                 new_row = row.to_dict()
                 original_id = str(new_row["id"])
-                new_row["id"] = f"{original_id}_{d.strftime('%Y%m%d')}"
+                new_row["id"] = instance_id(original_id, "D", d)
 
                 # 【修改点】：计算自然周数字（以周一为基准）
                 d_monday = d - timedelta(days=d.weekday())
@@ -261,11 +304,11 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
 
                 if upper_shift in w_to_m:
                     month_id = w_to_m[upper_shift]
-                    new_row["monthly_project_id"] = f"{month_id}_{d.strftime('%Y%m%d')}"
+                    new_row["monthly_project_id"] = instance_id(month_id, "M", d)
                 else:
                     new_row["monthly_project_id"] = ""
 
-                new_row["weekly_project_id"] = f"{upper_shift}_{d.strftime('%Y%m%d')}"
+                new_row["weekly_project_id"] = instance_id(upper_shift, "W", d)
 
                 new_row.pop("cycle_day", None)
                 expanded_rows.append(new_row)
@@ -282,7 +325,7 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
         for d in matched_dates:
             new_row = row.to_dict()
             original_id = str(new_row["id"])
-            new_row["id"] = f"{original_id}_{d.strftime('%Y%m%d')}"
+            new_row["id"] = instance_id(original_id, row_type, d)
 
             d_monday = d - timedelta(days=d.weekday())
             week_num = (d_monday - start_monday).days // 7 + 1
@@ -305,7 +348,7 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
             elif row_type == "W":
                 month_id = str(new_row.get("upper_shift", ""))
                 if month_id and not pd.isna(month_id):
-                    new_row["monthly_project_id"] = f"{month_id}_{d.strftime('%Y%m%d')}"
+                    new_row["monthly_project_id"] = instance_id(month_id, "M", d)
                 else:
                     new_row["monthly_project_id"] = new_row["id"]
                 new_row["weekly_project_id"] = new_row["id"]
@@ -314,6 +357,8 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
             expanded_rows.append(new_row)
 
     result_df = pd.DataFrame(expanded_rows)
+    if not result_df.empty and result_df["id"].duplicated().any():
+        raise ValueError("展开后的任务实例 ID 重复，请检查班次模板命名")
     if "cycle_day" in result_df.columns:
         result_df.drop(columns=["cycle_day"], inplace=True)
 
@@ -330,7 +375,7 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
         ).reset_index(drop=True)
         result_df = result_df.drop(columns=["_date_key", "_type_key"])
 
-    return result_df
+    return format_shift_columns(result_df)
 
 
 
@@ -403,50 +448,3 @@ def physician_update(file_path, start_date, end_date, include_f_leave=True):
     df["holiday_intervals"] = holiday_intervals_str
 
     return df
-
-# if __name__ == "__main__":
-#     shift_xlsx = "shift学术版.xlsx"
-#     physician_xlsx = "physician学术版.xlsx"
-#     start_date = "2026-04-01"
-#     end_date = "2026-06-20"
-#
-#     # 数据校验：在展开与写入前拦截错误数据
-#     df_shift_raw = pd.read_excel(shift_xlsx)
-#     errors, warnings = validate_shift_data(df_shift_raw)
-#
-#     if warnings:
-#         print("=== Shift 数据校验：提示 ===")
-#         for w in warnings:
-#             print(f"  [提示] {w}")
-#
-#     if errors:
-#         print("=== Shift 数据校验：错误 ===")
-#         for e in errors:
-#             print(f"  [错误] {e}")
-#         raise ValueError(
-#             f"Shift 数据校验失败，共 {len(errors)} 个错误，请修正后重试"
-#         )
-#
-#     print(f"=== Shift 数据校验通过（{len(warnings)} 个提示）===")
-#
-#     df_shift = shift_decomposition(shift_xlsx, start_date, end_date)
-#     df_shift.to_csv(
-#         "C:/AA_academia/A_hospital_scheduling/code_hospital_scheduling/cpp_code/input/shift.csv",
-#         index=False,
-#     )
-#     df_shift.to_csv(
-#         "C:/AA_academia/A_hospital_scheduling/code_hospital_scheduling/solver_code/shift.csv",
-#         index=False,
-#     )
-#
-#     df_physician = physician_update(
-#         physician_xlsx, start_date, end_date, include_f_leave=False
-#     )
-#     df_physician.to_csv(
-#         "C:/AA_academia/A_hospital_scheduling/code_hospital_scheduling/cpp_code/input/physician.csv",
-#         index=False,
-#     )
-#     df_physician.to_csv(
-#         "C:/AA_academia/A_hospital_scheduling/code_hospital_scheduling/solver_code/physician.csv",
-#         index=False,
-#     )

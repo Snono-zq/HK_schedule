@@ -177,6 +177,11 @@ public:
         static void branch_sort(SingleNode& current_node, std::vector<SingleBranch>& sub_branches, PreProcessing& processing, Control& ctrl);
     };
 
+    // 特殊规则动态筛选，后续接入分支筛选之后、分支打分之前
+    class RuleManager {
+    public:
+    };
+
     // 节点相关的所有处理函数
     class NodeManager {
     public:
