@@ -1,0 +1,13 @@
+# CMake 编译缓存
+cmake-build-debug/
+cmake-build-release/
+
+# IDE 配置
+.idea/
+.vscode/
+
+# 日志文件
+*.log
+
+__pycache__/
+*.py[cod]
