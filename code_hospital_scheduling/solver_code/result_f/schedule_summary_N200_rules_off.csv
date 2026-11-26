@@ -1,2 +1,0 @@
-﻿case,special_constraints_enabled,special_constraints_applied,shift_rows,status,objective,solver_runtime_seconds,assigned_count
-N200,False,False,200,TIME_LIMIT,0.6405928133253067,100.2979998588562,687

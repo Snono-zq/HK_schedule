@@ -1,11 +1,12 @@
 """依据实验设定生成规则；参考可行解保证指定、避让不破坏联合可行性。"""
 from collections import Counter, defaultdict
 from pathlib import Path
-import json
 import math
-import hashlib
 import sys
 import pandas as pd
+
+# 数据需求回算与特殊规则生成共用同一份衔接任务族配置。
+ASSOCIATION_PAIRS = (('COORD', 'COORD_A'), ('NC', 'NC_A'))
 
 COLUMNS = ['rule_id', 'rule_type', 'target_shift', 'target_tag_or_physician',
            'associate_shift', 'value_param', 'is_enforced', 'period', 'slot_role', 'rank_measure']
@@ -14,7 +15,7 @@ COLUMNS = ['rule_id', 'rule_type', 'target_shift', 'target_tag_or_physician',
 def validate_rules(rules, shift_rows, physician_rows, reference_assignments):
     """独立核对 CSV 对象及参考排班，拒绝未引用本批对象、空序列或违规解。"""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'solver_code'))
-    import solver_main as s
+    import solver_formula as s
     doctors, shifts = s.parse_physicians(physician_rows), s.parse_shifts(shift_rows)
     selected = set(map(tuple, reference_assignments))
     by_slot = defaultdict(set)
@@ -103,7 +104,7 @@ def generate_rules(shift_rows, physician_rows, *, time_limit=120):
     """显式传入同批数据，不读取旧规则。校验失败时抛出异常。"""
     import gurobipy as gp
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'solver_code'))
-    import solver_main as s
+    import solver_formula as s
     if shift_rows.id.duplicated().any() or physician_rows.id.duplicated().any():
         raise ValueError('同批数据存在重复 ID')
     doctors, shifts = s.parse_physicians(physician_rows), s.parse_shifts(shift_rows)
@@ -128,7 +129,7 @@ def generate_rules(shift_rows, physician_rows, *, time_limit=120):
         return result
 
     add('ShiftInterval', 'NC', value='24')
-    for before, after in [('COORD', 'COORD_A'), ('NC', 'NC_A')]:
+    for before, after in ASSOCIATION_PAIRS:
         used, pairs, missing = set(), [], []
         for sid in family(before):
             legal = [aid for aid in family(after) if shifts[aid]['begin_time'] >= shifts[sid]['end_time']]
@@ -253,14 +254,10 @@ def generate_rules(shift_rows, physician_rows, *, time_limit=120):
 
 
 def write_rules(shift_rows, physician_rows, output_dir, suffix, *, time_limit=120):
-    """全部校验成功后才覆盖 rules，并保存机器可读验证记录。"""
+    """全部校验成功后仅覆盖正式 rules CSV，校验记录只在内存中返回。"""
     rules, report = generate_rules(shift_rows, physician_rows, time_limit=time_limit)
     report['independent_check'] = validate_rules(rules, shift_rows, physician_rows, report['reference_assignments'])
-    report['input_fingerprints'] = {name: hashlib.sha256(frame.to_csv(index=False).encode('utf-8')).hexdigest()
-                                    for name, frame in [('shift', shift_rows), ('physician', physician_rows)]}
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
     rules.to_csv(directory / f'rules{suffix}.csv', index=False, encoding='utf-8-sig')
-    (directory / f'rules_validation{suffix}.json').write_text(
-        json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     return rules, report

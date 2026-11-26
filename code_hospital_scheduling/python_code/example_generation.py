@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 from datetime import datetime, timedelta
 from shift_decompress import *
-from rule_generation import write_rules
+from rule_generation import write_rules, ASSOCIATION_PAIRS
 
 def filter_shift_by_week(df, target_n, verbose=True):
     """
@@ -81,7 +81,7 @@ def filter_shift_by_week(df, target_n, verbose=True):
 
 
 def build_case_by_week_filter(df_base, start, end, target_n,
-                               shift_xlsx_path=None, tmp_dir=None, verbose=True):
+                               shift_xlsx_path=None, tmp_dir=None, verbose=True, process_supplements=True):
     """
     新生成方式：先按日期范围完整展开，再按周顺序、M→W→D 分层筛选到 target_n 行。
     返回 (df_expanded, df_filtered, actual_n)。
@@ -90,13 +90,13 @@ def build_case_by_week_filter(df_base, start, end, target_n,
     import uuid
 
     if shift_xlsx_path is not None:
-        df_exp = shift_decomposition(shift_xlsx_path, start, end)
+        df_exp = shift_decomposition(shift_xlsx_path, start, end, process_supplements=process_supplements)
     else:
         tmp_name = f"_tmp_case_{uuid.uuid4().hex}.xlsx"
         tmp_path = os.path.join(tmp_dir, tmp_name) if tmp_dir else tmp_name
         df_base.to_excel(tmp_path, index=False)
         try:
-            df_exp = shift_decomposition(tmp_path, start, end)
+            df_exp = shift_decomposition(tmp_path, start, end, process_supplements=process_supplements)
         finally:
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
@@ -431,6 +431,12 @@ def build_case_from_base(df_base, start_date, end_date, target_n, tmp_dir=None):
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="生成分层排班算例并回算保留结构的虚需求")
+    parser.add_argument('--cases', nargs='+', help="只生成指定规模，如 N50 N100")
+    parser.add_argument('--no-rebuild-demands', action='store_true', help="关闭普通任务的虚需求回算")
+    parser.add_argument('--no-process-supplements', action='store_true', help='关闭补任务配对、孤立项删除和需求跟随，恢复旧版衔接保护')
+    args = parser.parse_args()
     source_dir = Path(__file__).resolve().parent
     project_dir = source_dir.parent
     shift_xlsx = source_dir / "shift学术版.xlsx"
@@ -440,7 +446,7 @@ if __name__ == "__main__":
         source_dir / "example_data",
     ]
 
-    # full 保持原行为；其余算例走抽样 + 截断
+    # full 不作规模截断；所有算例均在展开后处理补任务
     # target_n 为展开后总行数；target_n=None 表示全量展开，不走抽样
     cases = [
         {"name": "N50",  "start": "2026-04-01", "end": "2026-04-26", "target_n": 50},
@@ -450,6 +456,12 @@ if __name__ == "__main__":
         {"name": "N1000", "start": "2026-04-01", "end": "2026-05-24", "target_n": 1000},
         {"name": "N2000", "start": "2026-04-01", "end": "2026-06-20", "target_n": 2000},
     ]
+
+    if args.cases:
+        unknown = set(args.cases) - {case['name'] for case in cases}
+        if unknown:
+            parser.error(f"未知算例 {sorted(unknown)}")
+        cases = [case for case in cases if case['name'] in args.cases]
 
     # 1. 读取并校验原始底表（只做一次）
     df_base = pd.read_excel(shift_xlsx)
@@ -481,16 +493,28 @@ if __name__ == "__main__":
         print(f"\n=== 生成算例: {name}  range={start}~{end}  target_n={target_n} ===")
 
         if target_n is None:
-            df_shift = shift_decomposition(shift_xlsx, start, end)
+            df_expanded = shift_decomposition(shift_xlsx, start, end, process_supplements=not args.no_process_supplements)
+            df_shift = df_expanded.copy()
         else:
-            _, df_shift, actual_n = build_case_by_week_filter(
+            df_expanded, df_shift, actual_n = build_case_by_week_filter(
                 df_base, start, end, target_n,
                 shift_xlsx_path=shift_xlsx,
                 verbose=True,
+                process_supplements=not args.no_process_supplements,
             )
             m_types = df_shift.loc[df_shift["type"] == "M", "project_id"].nunique()
             print(f"  保留 M 类型数={m_types}  实际行数={actual_n}")
 
+        # 先根据本批实际保留的下层结构回算需求，再生成规则与输出数据。
+        # 回算与补任务处理分别由开关控制，同时关闭可恢复修改前的生成逻辑。
+        df_shift, demand_audit = rebuild_retained_requirements(
+            df_shift, df_expanded, enabled=not args.no_rebuild_demands,
+            association_pairs=ASSOCIATION_PAIRS,
+            process_supplements=not args.no_process_supplements,
+        )
+        if not demand_audit.empty:
+            print(f"  虚需求回算修改任务数={int(demand_audit.changed.sum())} "
+                  f"需求人数={int(demand_audit.old_total.sum())}→{int(demand_audit.new_total.sum())}")
         df_shift = format_shift_columns(df_shift)
 
         key = (start, end)
@@ -504,6 +528,8 @@ if __name__ == "__main__":
             df_shift.to_csv(os.path.join(d, f"shift{suffix}.csv"), index=False)
             df_physician.to_csv(os.path.join(d, f"physician{suffix}.csv"), index=False)
             print(f"  rules 行数={len(rules)} 分类={report['counts']} 联合可行性已验证")
+
+        # 需求核对与规则校验仅在内存中进行，不落盘核对表、JSON 或额外目录。
 
         weeks = (
             sorted(df_shift["week_id"].dropna().astype(int).unique().tolist())

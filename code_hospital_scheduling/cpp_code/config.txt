@@ -1,8 +1,12 @@
 // file path and name
 csv_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/python_code/example_data/
-csv_name_job=shift_N50.csv
+csv_name_job=shift_N100.csv
 csv_name_res=physician_N50.csv
-csv_name_rules=rules_N50.csv
+//csv_name_rules=rules_N100.csv
+
+// 1 strictly replays the solver schedule; 0 keeps normal search
+guided_schedule_on=1
+csv_name_schedule=../../solver_code/result_f/schedule_match_N100_rules_off.csv
 
 // helper functions related
 print_on_branch_info=0
@@ -21,7 +25,8 @@ domain_reduction_1_on=1
 branch_maximum=20
 domain_reduction_2_on=1
 domain_reduction_3_on=1
-lbbd_cut_on=0
+// 1 enables cut generation and filtering; 0 keeps subproblem checks without learning cuts
+lbbd_cut_on=1
 
 // weights of objective
 weight_obj_workload=0.8

@@ -17,6 +17,7 @@ public:
             {"shift", ""},
             {"physician", ""},
             {"rules", ""},
+            {"schedule", ""},
         };
         std::map<std::string, std::string> global_parameter_dict;
         cmap csv_files_dict;
@@ -28,6 +29,8 @@ public:
     void read_config_from_txt();
     void read_data_from_csv();
     void read_rules();
+    // 仅在验证模式开启时读取 solver 行级排程明细。
+    void read_schedule();
 };
 
 #endif

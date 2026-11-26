@@ -215,7 +215,231 @@ def format_shift_columns(df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
-def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.DataFrame:
+def align_supplementary_tasks(retained, expanded=None, *, enabled=True,
+                              synchronize_requirements=True):
+    """展开后配对普通任务及其 _A 补任务，删除孤立补任务并同步三列需求。
+
+    返回处理后的副本和 {补任务实例 ID: 原任务实例 ID}。配对以完整展开数据
+    为依据，使用同层、同任务族、结束后最近的补任务，允许跨日且禁止重复配对。
+    不为周期外任务补造原任务。关闭时原样返回副本，调用方输入不会被修改。
+    """
+    result = retained.copy(deep=True)
+    if not enabled or result.empty:
+        return result, {}
+    reference = expanded if expanded is not None else retained
+    if reference.id.duplicated().any() or result.id.duplicated().any():
+        raise ValueError('补任务配对要求任务实例 ID 全局唯一')
+    if not set(result.id).issubset(set(reference.id)):
+        raise ValueError('待处理任务不属于完整展开数据')
+
+    # 先在完整时间序列上确定配对，截断后不能把补任务改配给其他日期的原任务。
+    pairs = {}
+    records = reference.to_dict('records')
+    supplemental = [row for row in records if str(row['project_id']).endswith('_A')]
+    families = {(row['type'], row['project_id']) for row in supplemental}
+    for level, family in sorted(families):
+        originals = sorted((r for r in records if r['type'] == level and r['project_id'] == family[:-2]),
+                           key=lambda r: (r['begin_time'], r['id']))
+        additions = sorted((r for r in supplemental if r['type'] == level and r['project_id'] == family),
+                           key=lambda r: (r['begin_time'], r['id']))
+        for original in originals:
+            candidates = [r for r in additions if r['begin_time'] >= original['end_time']]
+            if not candidates:
+                continue  # 周期末没有后继时保留原任务，不伪造周期外补任务。
+            successor = candidates[0]['id']
+            if successor in pairs:
+                raise ValueError(f'补任务被重复配对 {successor}')
+            pairs[successor] = original['id']
+
+    # 删除未配对或原任务已被样本截断的补任务，保留普通任务自身。
+    present = set(result.id)
+    active = {aid: oid for aid, oid in pairs.items() if aid in present and oid in present}
+    removed = set(result.loc[result.project_id.astype(str).str.endswith('_A'), 'id']) - set(active)
+    for field in ('monthly_project_id', 'weekly_project_id'):
+        if field in result and result.loc[~result.id.isin(removed), field].isin(removed).any():
+            raise ValueError('孤立补任务被下层任务引用，不能直接删除')
+    # 补任务只附属于原任务，不允许自行拥有下层结构。
+    for field in ('monthly_project_id', 'weekly_project_id'):
+        if field in result:
+            levels = ['W', 'D'] if field == 'monthly_project_id' else ['D']
+            children = result.loc[result.type.isin(levels) & result[field].isin(active)]
+            if not children.empty:
+                raise ValueError(f"补任务不应包含下层任务 {children.id.tolist()}")
+    result = result.loc[~result.id.isin(removed)].copy()
+
+    # 需求由原任务决定，补任务保留自身 ID、时段、负荷及层级引用。
+    if synchronize_requirements:
+        indices = dict(zip(result.id, result.index))
+        fields = ['res_skill', 'res_num', 'res_label']
+        for aid, oid in active.items():
+            result.loc[indices[aid], fields] = result.loc[indices[oid], fields].to_numpy()
+    return result.reset_index(drop=True), active
+
+
+def rebuild_retained_requirements(retained, expanded, *, enabled=True, association_pairs=(),
+                                  process_supplements=True):
+    """按保留的直接子任务自底向上回算虚需求，返回新数据与逐任务核对表。
+
+    关闭时不修改任何单元格。普通实体职责保留，_A 需求跟随原任务同步裁剪。
+    expanded 是同一日期范围内未经样本截断的展开结果，用于识别结构保留量。
+    """
+    from collections import Counter, defaultdict
+
+    result = retained.copy(deep=True)
+    if not enabled:
+        return result, pd.DataFrame()
+    if result.id.duplicated().any() or expanded.id.duplicated().any():
+        raise ValueError("需求回算要求任务实例 ID 全局唯一")
+    full = expanded.set_index("id", drop=False)
+    if not set(result.id).issubset(set(full.index)):
+        raise ValueError("保留任务不属于原始展开数据")
+    # 原任务不再因衔接而免于裁剪，补任务稍后继承其裁剪后的需求。
+    links = {}
+    if process_supplements:
+        result, links = align_supplementary_tasks(
+            result, expanded, synchronize_requirements=False,
+        )
+    protected = set()
+    if not process_supplements:
+        protected = {name for pair in association_pairs for name in pair}
+    primary = {"M": "MP", "W": "PP", "D": "SP"}
+
+    def slots(row):
+        # 同步解析三列，禁止 zip 静默截断或零人数槽位。
+        fields = []
+        for name in ("res_skill", "res_num", "res_label"):
+            value = row[name]
+            items = str(value).replace("；", ";").strip().rstrip(";").split(";")
+            fields.append([item.strip() for item in items])
+        if len({len(items) for items in fields}) != 1 or any(not v for items in fields for v in items):
+            raise ValueError(f"{row['id']} 的技能、人数、角色项数不一致或含空项")
+        answer = []
+        for skill, num, role in zip(*fields):
+            number = float(num)
+            if not number.is_integer() or number <= 0 or role not in {"MP", "PP", "SP"}:
+                raise ValueError(f"{row['id']} 的人数或角色非法")
+            answer.append((skill, int(number), role))
+        return answer
+
+    def key(skill):
+        return tuple(sorted(part.strip() for part in skill.split("/")))
+
+    def is_protected(row):
+        return str(row['project_id']).endswith('_A') or (row['type'] == 'M' and row['project_id'] in protected)
+
+    # 使用实例父 ID 建树并检查闭包、层级和时段，禁止按任务族误配不同日期。
+    by_id = {row['id']: row for row in result.to_dict('records')}
+    children = defaultdict(list)
+    for sid, row in by_id.items():
+        slots(row)
+        if row['type'] not in primary:
+            raise ValueError(f"{sid} 的任务层级非法")
+        if row['type'] == 'M':
+            continue
+        field = 'monthly_project_id' if row['type'] == 'W' else 'weekly_project_id'
+        parent_id = row[field]
+        parent = by_id.get(parent_id)
+        expected = 'M' if row['type'] == 'W' else 'W'
+        if parent is None or parent['type'] != expected:
+            raise ValueError(f"{sid} 缺少合法父任务 {parent_id}")
+        if not parent['begin_time'] <= row['begin_time'] < row['end_time'] <= parent['end_time']:
+            raise ValueError(f"{sid} 的时间段未嵌套于父任务 {parent_id}")
+        if row['type'] == 'D' and row['monthly_project_id'] != parent['monthly_project_id']:
+            raise ValueError(f"{sid} 的月层祖先不一致")
+        children[parent_id].append(sid)
+
+    # 子任务的总需求已经包含其下层需求，只汇总直接子任务，避免重复计算。
+    rebuilt = {sid: slots(row) for sid, row in by_id.items()}
+    for level in ('W', 'M'):
+        for sid, row in by_id.items():
+            if row['type'] != level:
+                continue
+            needs = Counter()
+            for child in children[sid]:
+                for skill, num, role in rebuilt[child]:
+                    needs[key(skill)] += num
+            virtual = Counter()
+            for skill, num, role in slots(row):
+                if role != primary[level]:
+                    virtual[key(skill)] += num
+            missing = {skill: n for skill, n in needs.items() if n > virtual[skill]}
+            if missing:
+                raise ValueError(f"{sid} 原虚需求不足以覆盖保留的子任务 {missing}")
+            if is_protected(row):
+                continue
+            updated = []
+            remaining = needs.copy()
+            for skill, num, role in slots(row):
+                if role == primary[level]:
+                    updated.append((skill, num, role))
+                else:
+                    count = min(num, remaining[key(skill)])
+                    if count:
+                        updated.append((skill, count, role))
+                        remaining[key(skill)] -= count
+            if not updated:
+                raise ValueError(f"{sid} 回算后没有实体职责，禁止写出空任务")
+            rebuilt[sid] = updated
+
+    # 原任务回算完成后，补任务才继承需求，禁止用补任务反向保护原任务。
+    if process_supplements:
+        for aid, oid in links.items():
+            rebuilt[aid] = list(rebuilt[oid])
+    else:
+        # 显式关闭补任务处理时保留旧版校验逻辑，便于回退对照。
+        for before, after in association_pairs:
+            used = set()
+            left = sorted((r for r in by_id.values() if r['project_id'] == before), key=lambda r: (r['begin_time'], r['id']))
+            right = sorted((r for r in by_id.values() if r['project_id'] == after), key=lambda r: (r['begin_time'], r['id']))
+            for row in left:
+                legal = [r for r in right if r['begin_time'] >= row['end_time']]
+                if not legal:
+                    continue
+                successor = legal[0]['id']
+                if successor in used or rebuilt[row['id']] != rebuilt[successor]:
+                    raise ValueError(f"衔接槽位定义不一致 {row['id']}/{successor}")
+                used.add(successor)
+
+    # 核对表同时记录结构完整程度及三列的前后值，不改变任务行数和其他字段。
+    audit = []
+    for index, row in result.iterrows():
+        sid = row['id']
+        old = slots(row)
+        new = rebuilt[sid]
+        record = {'id': sid, 'type': row['type'], 'protected': is_protected(row), 'changed': old != new,
+                  'old_total': sum(n for _, n, _ in old), 'new_total': sum(n for _, n, _ in new),
+                  'supplement_of': links.get(sid, '')}
+        for field, position in (('res_skill', 0), ('res_num', 1), ('res_label', 2)):
+            value = ';'.join(str(slot[position]) for slot in new)
+            if field in ('res_num', 'res_label'):
+                value += ';'
+            record['old_' + field] = row[field]
+            record['new_' + field] = value
+            result.at[index, field] = value
+        if row['type'] == 'M':
+            expected_ids, kept_ids = set(), set()
+            for level, field in (('W', 'monthly_project_id'), ('D', 'monthly_project_id')):
+                expected = set(expanded.loc[(expanded.type == level) & (expanded[field] == sid), 'id'])
+                kept = set(retained.loc[(retained.type == level) & (retained[field] == sid), 'id'])
+                record['full_' + level] = len(expected)
+                record['retained_' + level] = len(kept)
+                expected_ids.update(expected)
+                kept_ids.update(kept)
+            if not expected_ids:
+                record['structure'] = 'no_descendants_in_full_expansion'
+            elif kept_ids == expected_ids:
+                record['structure'] = 'complete'
+            elif not kept_ids:
+                record['structure'] = 'removed_all'
+            else:
+                record['structure'] = 'partial'
+            record['retained_fraction'] = len(kept_ids) / len(expected_ids) if expected_ids else None
+        audit.append(record)
+    return format_shift_columns(result), pd.DataFrame(audit)
+
+
+def shift_decomposition(file_path: str, start_date: str, end_date: str, *,
+                        process_supplements=True) -> pd.DataFrame:
     # 读取原始数据
     df = pd.read_excel(file_path)
 
@@ -375,6 +599,11 @@ def shift_decomposition(file_path: str, start_date: str, end_date: str) -> pd.Da
         ).reset_index(drop=True)
         result_df = result_df.drop(columns=["_date_key", "_type_key"])
 
+    # 补任务须在普通任务全部展开后配对；先清除周期边界孤立补任务，再交给抽样。
+    # 此处不改需求，需求同步在样本截断及普通任务的虚需求回算之后执行。
+    result_df, _ = align_supplementary_tasks(
+        result_df, enabled=process_supplements, synchronize_requirements=False,
+    )
     return format_shift_columns(result_df)
 
 
