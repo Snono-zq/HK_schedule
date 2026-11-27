@@ -6,18 +6,7 @@ void BranchBound::main_branch_bound(PreProcessing& processing, DataReader& reade
     Control ctrl = Control::initialization(processing, reader);
     SingleNode root_node = NodeManager::original_node_generation(processing, ctrl);
     Solution solution = Solution::initialization(reader, root_node);
-    if (ctrl.guided_schedule_on) {
-        solution.upper_bound = std::numeric_limits<double>::infinity();
-    }
     bb_searching(root_node, solution, ctrl, processing);
-    if (ctrl.guided_schedule_on) {
-        if (solution.solution_count > 0) {
-            std::cout << "[guide] PASSED: all M/W/D assignments reproduced\n";
-        }
-        else {
-            std::cout << "[guide] FAILED or incomplete: inspect rejection, task coverage and time limit\n";
-        }
-    }
     Solution::get_final_solution(solution, bb_solution, ctrl);
 
     std::cout << "[Info] Finish Model: BranchBound\n" << std::endl;
@@ -43,11 +32,7 @@ BranchBound::Control BranchBound::Control::initialization(PreProcessing& process
     Control ctrl;
     auto& parameter_dict = reader.data_set.global_parameter_dict;
     ctrl.start_time = std::chrono::steady_clock::now();
-    // 读取实际随机种子，旧配置未提供时沿用 Control 的默认值。
-    const auto seed = parameter_dict.find("random_seed");
-    if (seed != parameter_dict.end()) {
-        ctrl.random_seed = std::stoi(seed->second);
-    }
+    ctrl.random_seed = std::stoi(parameter_dict["print_on_branch_info"]);
     ctrl.searching_end = false; // 搜索进度控制
     ctrl.searching_time = std::stod(parameter_dict["searching_time"]);
     ctrl.max_searching_time = std::stod(parameter_dict["max_searching_time"]);
@@ -58,12 +43,7 @@ BranchBound::Control BranchBound::Control::initialization(PreProcessing& process
     ctrl.domain_reduction_1_on = std::stoi(parameter_dict["domain_reduction_1_on"]);
     ctrl.domain_reduction_2_on = std::stoi(parameter_dict["domain_reduction_2_on"]);
     ctrl.domain_reduction_3_on = std::stoi(parameter_dict["domain_reduction_3_on"]);
-    // 割开关仅控制学习和过滤，不关闭周日子问题的基本可行性检查。
-    // 兼容缺少该参数的旧配置，沿用 Control 默认值 0。
-    const auto cut_switch = parameter_dict.find("lbbd_cut_on");
-    if (cut_switch != parameter_dict.end()) {
-        ctrl.lbbd_cut_on = std::stoi(cut_switch->second);
-    }
+    ctrl.lbbd_cut_on = std::stoi(parameter_dict["lbbd_cut_on"]);
 
     // 权重控制
     ctrl.weight_obj_workload = std::stod(parameter_dict["weight_obj_workload"]);
@@ -71,26 +51,11 @@ BranchBound::Control BranchBound::Control::initialization(PreProcessing& process
     ctrl.weight_obj_holiday = std::stod(parameter_dict["weight_obj_holiday"]);
 
     ctrl.branch_maximum = std::stoi(parameter_dict["branch_maximum"]);
-    const auto guide = parameter_dict.find("guided_schedule_on");
-    ctrl.guided_schedule_on = guide != parameter_dict.end() && guide->second == "1";
-    if (ctrl.guided_schedule_on) {
-        NodeManager::load_guided_assignments(processing, reader, ctrl);
-    }
     return ctrl;
 }
 
 
 BranchBound::SingleNode BranchBound::bb_searching(SingleNode& current_node, Solution& solution, Control& ctrl, PreProcessing& processing) {
-    // 指定验证必须逐项完成三层排程，不能仅以月任务池为空判定成功。
-    if (ctrl.guided_schedule_on && current_node.job_pool.empty()) {
-        for (const auto& [id, expected] : ctrl.guided_assignments) {
-            const auto& actual = current_node.job_map.at(id);
-            if (actual.status != 1 || actual.assigned_res_by_skill != expected) {
-                std::cout << "[guide] Incomplete or mismatched task: " << id << "\n";
-                return current_node;
-            }
-        }
-    }
     // 判断解是否可以更新，如果更新则说明已到达叶子节点，回退至上层节点
     bool update = SolutionManager::check_solution(current_node, solution);
     if (update) {
@@ -117,14 +82,6 @@ BranchBound::SingleNode BranchBound::bb_searching(SingleNode& current_node, Solu
 
         // 遍历搜索所有子分支
         for (auto single_sub_branch : sub_branches) {
-            // 深层产生的新割也必须作用于已生成的兄弟分支，不能只在进入节点时过滤。
-            if (ctrl.lbbd_cut_on == 1 && !solution.logic_cuts.empty()) {
-                std::vector pending = {single_sub_branch};
-                LogicBendersManager::benders_branch_cut(current_node, processing, pending, solution, ctrl);
-                if (pending.empty()) {
-                    continue;
-                }
-            }
             if (!ctrl.searching_end) {
                 auto time_now = std::chrono::steady_clock::now();
                 std::chrono::duration<double> time_delta = time_now - ctrl.start_time;
@@ -151,7 +108,7 @@ BranchBound::SingleNode BranchBound::bb_searching(SingleNode& current_node, Solu
             LogicBendersManager::subproblem_alg(sub_node, processing, solution, ctrl);
 
             // 判断是否进入下一层
-            if ((ctrl.guided_schedule_on || sub_node.lower_bound < solution.upper_bound) && sub_node.benders_cut == 0) {
+            if (sub_node.lower_bound < solution.upper_bound && sub_node.benders_cut == 0) {
                 CommonUtils::print_local(std::format("[Info] Enter next level"), ctrl.print_on_branch_info);
                 solution.total_nodes++;
                 bb_searching(sub_node, solution, ctrl, processing);
@@ -182,19 +139,6 @@ std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_genera
     auto current_job_info = &processing.data_set.jobs[current_node.current_job];
     auto current_job = &current_node.job_map[current_node.current_job];
 
-    // 验证模式仅生成导入的唯一分支，仍通过统一校验，不进行组合枚举或自动换人。
-    if (ctrl.guided_schedule_on) {
-        SingleBranch branch;
-        if (!NodeManager::guided_assignment(current_node, current_node.current_job, processing, ctrl, branch.y_skill_map)) {
-            return {};
-        }
-        for (const auto& [skill, doctors] : branch.y_skill_map) {
-            branch.y_id_vec.insert(branch.y_id_vec.end(), doctors.begin(), doctors.end());
-        }
-        std::vector<SingleBranch> guided = {branch};
-        return guided;
-    }
-
     std::vector<std::vector<std::string>> combine_result = {{}};
     std::vector<std::map<std::vector<std::string>, std::vector<std::string>>> combine_result_map = {{}};
 
@@ -202,16 +146,12 @@ std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_genera
         // 【改进1】：将技能按候选池大小升序排序，最受限的技能优先参与合并
         std::vector<std::pair<std::vector<std::string>, std::vector<std::string>>> sorted_pools;
         for (auto& kv : current_job->dynamic_resource_pool) {
-            if (kv.second.size() < static_cast<size_t>(current_job_info->resource_skill_map.at(kv.first))) {
-                return {};
-            }
             if (!kv.second.empty()) {
                 sorted_pools.push_back(kv);
             }
         }
         std::sort(sorted_pools.begin(), sorted_pools.end(), [](const auto& a, const auto& b) {
-            const auto return_value = a.second.size() < b.second.size();
-            return return_value;
+            return a.second.size() < b.second.size();
         });
 
         for (auto& [k_skill, v_skill] : sorted_pools) {
@@ -230,9 +170,7 @@ std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_genera
             do {
                 std::vector<std::string> selected;
                 for (int j = 0; j < n; ++j) {
-                    if (selector[j]) {
-                        selected.push_back(v_skill[j]);
-                    }
+                    if (selector[j]) selected.push_back(v_skill[j]);
                 }
 
                 // 【改进2】：为了缓解截断偏差，在每次组合前随机打乱一下基底顺序
@@ -299,150 +237,47 @@ std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_genera
 }
 
 
-// 这里只执行时间窗匹配，不产生状态变更。匹配强度由 candidate_available 统一确定。
-// 三层和所有角色均从实际剩余时间出发，普通池登记也不能绕过已有实体占用。
-bool BranchBound::BranchManager::interval_match_check(const JobDecision& job, const ResourceDecision& res,
-                                                      const SingleNode& node, const PreProcessing& processing, const bool requires_full_coverage) {
-    const auto& info = processing.data_set.jobs.at(job.id);
-    auto intervals = res.dynamic_intervals;
-    std::string reservation;
-    const PreProcessing::Job* first = nullptr;
-    // 组合父任务为 PP/SP 预留的区间可供其首成员下级使用。
-    // 此授权对周层 PP 的实体执行和 SP 的人员池登记均适用，不是另设一套时间窗。
-    for (const auto& occupied_id : res.job_record) {
-        const auto& occupied = processing.data_set.jobs.at(occupied_id);
-        if (!occupied.is_combined || info.type == "M") {
-            continue;
-        }
-        const auto& member = processing.data_set.original_jobs.at(occupied.member_job_ids.front());
-        if (member.original_id != info.monthly_project_id) {
-            continue;
-        }
-        const auto& decision = node.job_map.at(occupied_id);
-        for (const auto& [skill, doctors] : decision.assigned_res_by_skill) {
-            if (occupied.resource_skill_label.at(skill) != "MP" &&
-                std::ranges::find(doctors, res.id) != doctors.end()) {
-                reservation = occupied_id;
-                first = &member;
-            }
-        }
+bool BranchBound::BranchManager::interval_match_check(JobDecision& job, ResourceDecision& res, PreProcessing& processing, const std::string& res_label) {
+    auto& job_info = processing.data_set.jobs[job.id];
+    auto& res_info = processing.data_set.resources[res.id];
+    // 1.判断医生的时间窗是否可用
+    // decltype(res.dynamic_intervals) intervals = res.dynamic_intervals;
+
+    decltype(res.dynamic_monthly_intervals) intervals;
+    // 需要判断待执行的任务属于月排班还是周排班，以此更改判断的时间窗种类
+    if (job_info.type == "M") {
+        intervals = res.dynamic_monthly_intervals;
     }
-    if (first != nullptr) {
-        // 仅恢复归属于该父班次的首成员区间，随后扣除其他已经执行的实体任务。
-        // 初始可用窗仅用于重建这份授权，不能作为普通候选的筛选依据。
-        intervals.clear();
-        for (const auto& iv : processing.data_set.resources.at(res.id).intervals) {
-            const int begin = std::max(iv[0], first->begin_time_int);
-            const int end = std::min(iv[1], first->end_time_int);
-            if (begin < end) {
-                intervals.push_back({begin, end});
-            }
-        }
-        for (const auto& occupied_id : res.job_record) {
-            if (occupied_id != reservation) {
-                const auto& occupied = processing.data_set.jobs.at(occupied_id);
-                IntervalCalculator::intervals_minus(intervals, {occupied.begin_time_int, occupied.end_time_int});
-            }
-        }
+    else if (job_info.type == "W") {
+        intervals = res.dynamic_weekly_intervals;
     }
-    for (const auto& iv : intervals) {
-        if (requires_full_coverage) {
-            if (iv[0] <= info.begin_time_int && info.end_time_int <= iv[1]) {
-                return true;
+    else if (job_info.type == "D") {
+        intervals = res.dynamic_daily_intervals;
+    }
+
+    bool fully_check = (job_info.type == "M" && res_label == "MP") || (job_info.type == "W" && res_label == "PP") || (job_info.type == "D" && res_label == "SP");
+    // 合并为一个循环，仅根据 fully_check 区分判断条件
+    for (auto& interval : intervals) {
+        int avail_begin = interval[0];
+        int avail_end = interval[1];
+        bool is_match = false;
+        if (fully_check) {
+            // 完全满足：任务区间必须被可用区间完全包含
+            if (avail_begin <= job_info.begin_time_int && job_info.end_time_int <= avail_end) {
+                is_match = true;
             }
         }
-        else if (std::max(iv[0], info.begin_time_int) < std::min(iv[1], info.end_time_int)) {
+        else {
+            // 存在交集：任务开始 < 可用结束，且任务结束 > 可用开始
+            if (std::max(job_info.begin_time_int, avail_begin) < std::min(job_info.end_time_int, avail_end)) {
+                is_match = true;
+            }
+        }
+        if (is_match) {
             return true;
         }
     }
     return false;
-}
-
-// 同一原班次的所有子任务共用一个已选医生集合，组合同时查询两个原成员。
-bool BranchBound::NodeManager::candidate_available(const SingleNode& node, const PreProcessing::Job& job,
-                                                   const std::string& doctor, const std::string& role, const PreProcessing& processing) {
-    std::vector<std::string> originals = {job.original_id};
-    if (job.is_combined) {
-        originals.clear();
-        for (const auto& member : job.member_job_ids) {
-            originals.push_back(processing.data_set.original_jobs.at(member).original_id);
-        }
-    }
-    for (const auto& id : originals) {
-        const auto used = node.assigned_resources_by_original_job.find(id);
-        if (used != node.assigned_resources_by_original_job.end() &&
-            std::ranges::find(used->second, doctor) != used->second.end()) {
-            return false;
-        }
-    }
-    std::string parent;
-    if (job.type == "W") {
-        parent = job.monthly_project_id;
-    }
-    else if (job.type == "D") {
-        parent = job.weekly_project_id;
-    }
-    if (job.type != "M") {
-        const auto pool = node.assigned_resources_by_original_job.find(parent);
-        if (pool == node.assigned_resources_by_original_job.end() ||
-            std::ranges::find(pool->second, doctor) == pool->second.end()) {
-            return false;
-        }
-    }
-    // 在统一入口按层级、角色和特殊任务标识决定匹配强度。
-    // 实体职责要求完整覆盖，普通人员池只要求与当前剩余时间存在交集。
-    // 同一 occupies_time 判定也供 apply_assignment 使用，筛选阶段绝不实际扣减。
-    const bool requires_full_coverage = PreProcessing::CommonUtils::occupies_time(job, role);
-    const bool available = BranchManager::interval_match_check(node.job_map.at(job.id),
-                                                               node.resource_map.at(doctor), node, processing, requires_full_coverage);
-    return available;
-}
-
-// 接受完整分支后才登记，防止组合对应成员被误判为同一医生重复指派。
-void BranchBound::NodeManager::apply_assignment(SingleNode& node, const std::string& job_id,
-                                                const map_double_vec& assignments, PreProcessing& processing) {
-    const auto& info = processing.data_set.jobs.at(job_id);
-    auto& decision = node.job_map.at(job_id);
-    decision.assigned_res_by_skill = assignments;
-    decision.assigned_res_vec.clear();
-    std::vector<std::string> originals = {info.original_id};
-    if (info.is_combined) {
-        originals.clear();
-        for (const auto& member : info.member_job_ids) {
-            originals.push_back(processing.data_set.original_jobs.at(member).original_id);
-        }
-    }
-    for (const auto& [skill, doctors] : assignments) {
-        const auto& role = info.resource_skill_label.at(skill);
-        for (const auto& doctor : doctors) {
-            decision.assigned_res_vec.push_back(doctor);
-            for (const auto& original : originals) {
-                auto& used = node.assigned_resources_by_original_job[original];
-                if (std::ranges::find(used, doctor) == used.end()) {
-                    used.push_back(doctor);
-                }
-            }
-            auto& resource = node.resource_map.at(doctor);
-            if (PreProcessing::CommonUtils::is_primary_role(info, role)) {
-                resource.current_workload += info.workload;
-            }
-            if (PreProcessing::CommonUtils::occupies_time(info, role)) {
-                // 下级在组合预留内执行时不重复计算同一医生的假期占用。
-                std::vector<std::vector<int>> newly_occupied = {{info.begin_time_int, info.end_time_int}};
-                for (const auto& previous_id : resource.job_record) {
-                    const auto& previous = processing.data_set.jobs.at(previous_id);
-                    IntervalCalculator::intervals_minus(newly_occupied, {previous.begin_time_int, previous.end_time_int});
-                }
-                for (const auto& iv : newly_occupied) {
-                    resource.current_holiday_occupation += CommonUtils::calculate_overlap_interval(
-                        iv, processing.data_set.resources.at(doctor).holiday_intervals);
-                }
-                IntervalCalculator::intervals_minus(resource.dynamic_intervals, {info.begin_time_int, info.end_time_int});
-                resource.job_record.push_back(job_id);
-            }
-        }
-    }
-    decision.status = 1;
 }
 
 
@@ -467,77 +302,34 @@ void BranchBound::BranchManager::branch_filter(SingleNode& current_node, std::ve
     // 标记被支配的分支
     std::vector<bool> to_remove(sub_branches.size(), false);
     for (size_t i = 0; i < sub_branches.size(); ++i) {
-        if (to_remove[i]) {
-            continue;
-        }
+        if (to_remove[i]) continue;
         for (size_t j = 0; j < sub_branches.size(); ++j) {
-            if (i == j || to_remove[j]) {
-                continue;
-            }
+            if (i == j || to_remove[j]) continue;
 
             const SingleBranch& a = sub_branches[i];
             const SingleBranch& b = sub_branches[j];
 
             // 仅处理单医生分支
-            if (a.y_id_vec.size() != 1 || b.y_id_vec.size() != 1) {
-                continue;
-            }
+            if (a.y_id_vec.size() != 1 || b.y_id_vec.size() != 1) continue;
 
             const std::string& i_doc = a.y_id_vec[0];
             const std::string& j_doc = b.y_id_vec[0];
 
             auto it_res_i = current_node.resource_map.find(i_doc);
             auto it_res_j = current_node.resource_map.find(j_doc);
-            if (it_res_i == current_node.resource_map.end() || it_res_j == current_node.resource_map.end()) {
-                continue;
-            }
+            if (it_res_i == current_node.resource_map.end() || it_res_j == current_node.resource_map.end()) continue;
 
             const auto& res_i = it_res_i->second;
             const auto& res_j = it_res_j->second;
 
             // 规则1：累计负荷 i <= j
-            if (res_i.current_workload > res_j.current_workload) {
-                continue;
-            }
+            if (res_i.current_workload > res_j.current_workload) continue;
 
-            // 已选人员池和任务槽位资格不同的医生不能相互替代。
-            bool same_membership = true;
-            for (const auto& [id, used] : current_node.assigned_resources_by_original_job) {
-                const bool in_i = std::ranges::find(used, i_doc) != used.end();
-                const bool in_j = std::ranges::find(used, j_doc) != used.end();
-                if (in_i != in_j) {
-                    same_membership = false;
-                    break;
-                }
-            }
-            for (const auto& [id, decision] : current_node.job_map) {
-                for (const auto& [skill, used] : decision.assigned_res_by_skill) {
-                    const bool in_i = std::ranges::find(used, i_doc) != used.end();
-                    const bool in_j = std::ranges::find(used, j_doc) != used.end();
-                    if (in_i != in_j) {
-                        same_membership = false;
-                    }
-                }
-            }
-            // 静态避让和组合交集也形成任务特定资格，B 可进入的池必须允许 A 进入。
-            for (const auto& [id, info] : processing.data_set.jobs) {
-                if (current_node.job_map.at(id).status == 1) {
-                    continue;
-                }
-                for (const auto& [skill, pool] : info.resource_pool) {
-                    const bool admits_i = std::ranges::find(pool, i_doc) != pool.end();
-                    const bool admits_j = std::ranges::find(pool, j_doc) != pool.end();
-                    if (admits_j && !admits_i) {
-                        same_membership = false;
-                    }
-                }
-            }
-            if (!same_membership) {
-                continue;
-            }
             // 规则2：时间窗 i 包含 j
-            const auto& intervals_i = res_i.dynamic_intervals;
-            const auto& intervals_j = res_j.dynamic_intervals;
+            const auto& intervals_i = res_i.dynamic_monthly_intervals;
+            const auto& intervals_j = res_j.dynamic_monthly_intervals;
+            // const auto& intervals_i = res_i.dynamic_intervals;
+            // const auto& intervals_j = res_j.dynamic_intervals;
             bool time_contained = true;
             for (const auto& interval_b : intervals_j) {
                 bool covered = false;
@@ -552,33 +344,36 @@ void BranchBound::BranchManager::branch_filter(SingleNode& current_node, std::ve
                     break;
                 }
             }
-            if (!time_contained) {
-                continue;
-            }
+            if (!time_contained) continue;
 
             // 规则3：技能 i 包含 j
             auto it_r_i = processing.data_set.resources.find(i_doc);
             auto it_r_j = processing.data_set.resources.find(j_doc);
-            if (it_r_i == processing.data_set.resources.end() || it_r_j == processing.data_set.resources.end()) {
-                continue;
-            }
+            if (it_r_i == processing.data_set.resources.end() || it_r_j == processing.data_set.resources.end()) continue;
             const auto& r_i = it_r_i->second;
             const auto& r_j = it_r_j->second;
 
-            // 复用预处理汇总的标签，不再逐一拼接五类医生属性。
-            const auto& skills_i = r_i.all_tags;
-            const auto& skills_j = r_j.all_tags;
+            std::set<std::string> skills_i, skills_j;
+            for (const auto& s : r_i.identity) skills_i.insert(s);
+            for (const auto& s : r_i.role) skills_i.insert(s);
+            for (const auto& s : r_i.title) skills_i.insert(s);
+            for (const auto& s : r_i.position) skills_i.insert(s);
+            for (const auto& s : r_i.department) skills_i.insert(s);
+
+            for (const auto& s : r_j.identity) skills_j.insert(s);
+            for (const auto& s : r_j.role) skills_j.insert(s);
+            for (const auto& s : r_j.title) skills_j.insert(s);
+            for (const auto& s : r_j.position) skills_j.insert(s);
+            for (const auto& s : r_j.department) skills_j.insert(s);
 
             bool skill_contained = true;
             for (const auto& s : skills_j) {
-                if (std::ranges::find(skills_i, s) == skills_i.end()) {
+                if (skills_i.find(s) == skills_i.end()) {
                     skill_contained = false;
                     break;
                 }
             }
-            if (!skill_contained) {
-                continue;
-            }
+            if (!skill_contained) continue;
 
             // 规则4：锁定与避让状态兼容
             // TODO: 从 processing 中获取医生 i 和 j 对当前任务的锁定/避让状态
@@ -591,9 +386,7 @@ void BranchBound::BranchManager::branch_filter(SingleNode& current_node, std::ve
             // 规则5：稀缺技能保护
             bool scarce_skill_blocked = false;
             for (const auto& s : skills_i) {
-                if (std::ranges::find(skills_j, s) != skills_j.end()) {
-                    continue;
-                }
+                if (skills_j.find(s) != skills_j.end()) continue;
                 if (needed_skills.find(s) != needed_skills.end()) {
                     auto it_cnt = processing.data_set.skill_holder_count.find(s);
                     if (it_cnt == processing.data_set.skill_holder_count.end() || it_cnt->second < 2) {
@@ -602,9 +395,7 @@ void BranchBound::BranchManager::branch_filter(SingleNode& current_node, std::ve
                     }
                 }
             }
-            if (scarce_skill_blocked) {
-                continue;
-            }
+            if (scarce_skill_blocked) continue;
 
             // 满足所有规则，a 支配 b，标记 b 被移除
             to_remove[j] = true;
@@ -621,36 +412,33 @@ void BranchBound::BranchManager::branch_filter(SingleNode& current_node, std::ve
     sub_branches = filtered;
 }
 
-// 对已经生成并筛选的分支评分，负荷越低、医生越常见，得分越高。
-// scarcity 是持有人数，数值越小越稀有，因此在降序评分中使用正权重保护稀有医生。
 void BranchBound::BranchManager::branch_sort(SingleNode& current_node, std::vector<SingleBranch>& sub_branches, PreProcessing& processing, Control& ctrl) {
     if (sub_branches.size() <= 1) {
         return;
     }
-    // DR3 开启时计算评分；评分只改变遍历顺序，不改变分支的可行性。
+    // 执行DR策略，分支排序
     if (ctrl.domain_reduction_3_on == 1) {
         for (auto& sub_branch : sub_branches) {
-            // 汇总分支负荷，并以最稀有成员的持有人数评价组合的稀缺风险。
-            double w1 = -1; // 负荷越高得分越低。
+            // 计算人员负荷
+            double w1 = -1;
             double workload = 0;
-            double w2 = 1; // scarcity 越大越常见，正权重使同负荷下常见医生优先。
-            int scarcity = 99; // 保留既有上限，超过 99 的持有人数按 99 计分。
+            double w2 = -1;
+            int scarcity = 99;
             for (const auto& res_id : sub_branch.y_id_vec) {
-                const auto& res = current_node.resource_map.at(res_id);
-                const auto& res_info = processing.data_set.resources.at(res_id);
-                workload += res.current_workload;
-                // 复用静态缓存；组合中只要包含稀有医生，该最小值就会降低。
-                scarcity = std::min(scarcity, res_info.scarcity);
+                auto res = &current_node.resource_map[res_id];
+                auto res_info = &processing.data_set.resources[res_id];
+                workload += current_node.resource_map[res_id].current_workload;
+                for (auto& tag : res_info->all_tags) {
+                    scarcity = std::min(processing.data_set.skill_holder_count[tag], scarcity);
+                }
             }
 
-            // 两项加权折中，按得分降序遍历，同负荷时延迟使用 scarcity 较小的稀有医生。
-            // 这是软排序偏好，不代表为未来任务保留人员的硬约束。
+            // 计算技能的稀缺程度
             sub_branch.branch_score = w1 * workload + w2 * scarcity;
         }
         // 按照得分从高到低排序
         std::sort(sub_branches.begin(), sub_branches.end(), [](const SingleBranch& a, const SingleBranch& b) {
-            const auto return_value = a.branch_score > b.branch_score;
-            return return_value;
+            return a.branch_score > b.branch_score;
         });
     }
     // 执行随机策略
@@ -660,150 +448,6 @@ void BranchBound::BranchManager::branch_sort(SingleNode& current_node, std::vect
     }
 }
 
-
-// 解析已有排程并建立只读指导映射，所有原任务槽位均必须被准确覆盖。
-void BranchBound::NodeManager::load_guided_assignments(PreProcessing& processing, DataReader& reader, Control& ctrl) {
-    const auto& table = reader.data_set.csv_files_dict.at("schedule");
-    std::map<std::string, map_double_vec> originals;
-    std::map<std::string, std::set<std::string>> used;
-    for (const auto& row : table) {
-        const auto& doctor = row.at("physician_id");
-        const auto& original = row.at("shift_id");
-        if (!processing.data_set.resources.contains(doctor)) {
-            throw std::runtime_error("Guided schedule unknown physician: " + doctor);
-        }
-        // 用原输入的完整技能维度核对槽位，DR1 关闭时也不能混淆同名但不同维度的标签。
-        int raw_matches = 0;
-        for (const auto& raw : reader.data_set.csv_files_dict.at("shift")) {
-            if (raw.at("id") != original) {
-                continue;
-            }
-            const auto skills = PreProcessing::CommonUtils::string_split(raw.at("res_skill"), ';');
-            const auto roles = PreProcessing::CommonUtils::string_split(raw.at("res_label"), ';');
-            for (size_t index = 0; index < skills.size(); ++index) {
-                if (skills[index] == row.at("required_skill") && roles.at(index) == row.at("role")) {
-                    ++raw_matches;
-                }
-            }
-        }
-        if (raw_matches != 1) {
-            throw std::runtime_error("Guided source slot missing or ambiguous: " + original + " / " + row.at("required_skill"));
-        }
-        // 技能沿用预处理的标签值顺序，DR1 标签同时核对完整维度前缀。
-        std::vector<std::string> skill;
-        for (const auto& item : PreProcessing::CommonUtils::string_split(row.at("required_skill"), '/')) {
-            const auto parts = PreProcessing::CommonUtils::string_split(item, ':');
-            if (parts.size() != 2) {
-                throw std::runtime_error("Invalid guided required_skill: " + item);
-            }
-            skill.push_back(parts[1]);
-        }
-        std::vector<std::string> matches;
-        for (const auto& [id, job] : processing.data_set.original_jobs) {
-            if (job.original_id == original && job.resource_skill_map.contains(skill) &&
-                job.resource_skill_label.at(skill) == row.at("role") &&
-                (job.label.empty() || job.label == row.at("required_skill"))) {
-                if (job.type != row.at("level") || job.begin_time_str != row.at("begin_time") || job.end_time_str != row.at("end_time")) {
-                    throw std::runtime_error("Guided schedule input mismatch: " + original);
-                }
-                matches.push_back(id);
-            }
-        }
-        if (matches.size() != 1) {
-            throw std::runtime_error("Guided slot missing or ambiguous: " + original + " / " + row.at("required_skill"));
-        }
-        if (!used[original].insert(doctor).second) {
-            throw std::runtime_error("Guided physician repeated in original shift: " + original + " / " + doctor);
-        }
-        originals[matches.front()][skill].push_back(doctor);
-    }
-    // 对原始槽位逐项校验人数，拒绝缺项、重复行和不完整排程。
-    for (const auto& [id, job] : processing.data_set.original_jobs) {
-        auto& slots = originals[id];
-        for (const auto& [skill, required] : job.resource_skill_map) {
-            auto& doctors = slots[skill];
-            std::ranges::sort(doctors);
-            if (doctors.size() != static_cast<size_t>(required)) {
-                throw std::runtime_error("Guided slot demand mismatch: " + id);
-            }
-        }
-    }
-    // 组合任务必须在所有原成员中使用相同槽位人员，禁止以并集或交集静默改写方案。
-    for (const auto& [id, job] : processing.data_set.jobs) {
-        if (job.is_combined) {
-            const auto& first = originals.at(job.member_job_ids.front());
-            for (const auto& member : job.member_job_ids) {
-                if (originals.at(member) != first) {
-                    throw std::runtime_error("Guided association members assign different physicians: " + id);
-                }
-            }
-            ctrl.guided_assignments[id] = first;
-        }
-        else {
-            ctrl.guided_assignments[id] = originals.at(id);
-        }
-    }
-    std::cout << "[guide] Mapped " << ctrl.guided_assignments.size() << " C++ tasks\n";
-}
-
-// 校验指定人员，完整复用实际指派的技能、父池、去重和时间窗逻辑，不产生状态变更。
-bool BranchBound::NodeManager::guided_assignment(const SingleNode& node, const std::string& job_id,
-                                                 PreProcessing& processing, const Control& ctrl, map_double_vec& assignments) {
-    const auto& job = processing.data_set.jobs.at(job_id);
-    const auto& expected = ctrl.guided_assignments.at(job_id);
-    std::set<std::string> selected;
-    for (const auto& [skill, doctors] : expected) {
-        const auto& role = job.resource_skill_label.at(skill);
-        const auto& pool = job.resource_pool.at(skill);
-        for (const auto& doctor : doctors) {
-            std::string reason;
-            if (!selected.insert(doctor).second) {
-                reason = "duplicate physician across slots";
-            }
-            else if (std::ranges::find(pool, doctor) == pool.end()) {
-                reason = "not in static eligible pool";
-            }
-            else {
-                // 子任务必须继承指定父池，随后检查实际剩余时间和原班次去重。
-                std::string parent;
-                if (job.type == "W") {
-                    parent = job.monthly_project_id;
-                }
-                else if (job.type == "D") {
-                    parent = job.weekly_project_id;
-                }
-                if (!parent.empty()) {
-                    const auto it = node.assigned_resources_by_original_job.find(parent);
-                    if (it == node.assigned_resources_by_original_job.end() || std::ranges::find(it->second, doctor) == it->second.end()) {
-                        reason = "not inherited from parent pool " + parent;
-                    }
-                }
-                if (reason.empty() && !candidate_available(node, job, doctor, role, processing)) {
-                    const bool full = PreProcessing::CommonUtils::occupies_time(job, role);
-                    const bool time_ok = BranchManager::interval_match_check(node.job_map.at(job_id), node.resource_map.at(doctor), node, processing, full);
-                    if (!time_ok) {
-                        reason = "remaining time window incompatible";
-                    }
-                    else {
-                        reason = "physician already used by original shift";
-                    }
-                }
-            }
-            if (!reason.empty()) {
-                std::cout << "[guide] REJECT task=" << job_id << " role=" << role << " doctor=" << doctor
-                    << " time=" << job.begin_time_str << "-" << job.end_time_str << " reason=" << reason << "\n";
-                // 输出实体占用来源，直接定位 solver 与 C++ 规则或执行顺序的差异。
-                for (const auto& occupied_id : node.resource_map.at(doctor).job_record) {
-                    const auto& occupied = processing.data_set.jobs.at(occupied_id);
-                    std::cout << "[guide] occupied=" << occupied_id << " time=" << occupied.begin_time_str << "-" << occupied.end_time_str << "\n";
-                }
-                return false;
-            }
-        }
-    }
-    assignments = expected;
-    return true;
-}
 
 BranchBound::SingleNode BranchBound::NodeManager::original_node_generation(PreProcessing& processing, Control& ctrl) {
     SingleNode original_node;
@@ -818,7 +462,8 @@ BranchBound::SingleNode BranchBound::NodeManager::original_node_generation(PrePr
         ResourceDecision res;
         res.index = v.index;
         res.id = v.id;
-        res.dynamic_intervals = v.intervals;
+        res.dynamic_monthly_intervals = v.intervals;
+        // res.dynamic_intervals = v.intervals;
         original_node.resource_map[k] = res;
     }
     for (auto& [k, v] : processing.data_set.jobs) {
@@ -841,10 +486,49 @@ BranchBound::SingleNode BranchBound::NodeManager::sub_node_generation(SingleNode
     SingleNode sub_node;
     node_copy(current_node, sub_node);
 
-    // 月层与子问题共享登记逻辑，避免去重、时间占用和目标计算采用不同口径。
-    const auto& job = sub_node.job_map.at(current_node.current_job);
-    const auto& job_info = processing.data_set.jobs.at(current_node.current_job);
-    apply_assignment(sub_node, current_node.current_job, sub_branch.y_skill_map, processing);
+    // 更新子节点信息——任务部分
+    auto& job = sub_node.job_map[current_node.current_job];
+    auto& job_info = processing.data_set.jobs[current_node.current_job];
+
+    job.status = 1;
+    job.assigned_res_vec = sub_branch.y_id_vec;
+
+    // 更新子节点信息——资源部分
+    std::vector<int> occupied_interval = {job_info.begin_time_int, job_info.end_time_int};
+    for (auto& [skill_type, res_id_vec] : sub_branch.y_skill_map) {
+        for (auto& res_id : res_id_vec) {
+            auto& res = sub_node.resource_map[res_id];
+            auto& res_info = processing.data_set.resources[res_id];
+
+            auto& identity_label = job_info.resource_skill_label[skill_type];
+            auto& skill_label = job_info.label;
+
+            res.skill_label = skill_label;
+            res.identity_label = identity_label;
+
+            // 更新当前资源的负荷
+            if (res.identity_label == "MP") {
+                res.job_record.emplace_back(current_node.current_job);
+                // 更新资源的时间窗
+                IntervalCalculator::intervals_minus(res.dynamic_monthly_intervals, occupied_interval);
+                // 更新假期占用
+                auto occupied_length = CommonUtils::calculate_overlap_interval(occupied_interval, res_info.holiday_intervals);
+                res.current_holiday_occupation += occupied_length;
+                res.current_workload += job_info.workload;
+            }
+            // MP医生负责管理任务，其余的医生视作下层资源池
+            else {
+                // 扣除当前时间窗(不一定是完全匹配,时间窗可能仅存在交集)并增加下层时间窗
+                auto occupied_itv_real = IntervalCalculator::intervals_minus(res.dynamic_monthly_intervals, occupied_interval);
+                // 增加下层时间窗
+                IntervalCalculator::intervals_plus(res.dynamic_weekly_intervals, occupied_itv_real);
+                sub_node.resource_pool_week[job_info.week_id]["W"].emplace_back(res_id);
+            }
+        }
+    }
+    // std::cout << "//" <<std::endl;
+
+    // 更新子节点信息
     std::erase(sub_node.job_pool, job.id);
     std::erase(sub_node.job_pool_week[job_info.week_id][job_info.type], job.id);
     return sub_node;
@@ -866,53 +550,22 @@ void BranchBound::NodeManager::node_copy(SingleNode& original_node, SingleNode& 
     copy_node.job_pool = original_node.job_pool;
     copy_node.resource_pool = original_node.resource_pool;
     copy_node.job_pool_week = original_node.job_pool_week;
-    // 值复制使回溯节点、父节点和子问题临时节点的人员记录相互独立。
-    copy_node.assigned_resources_by_original_job = original_node.assigned_resources_by_original_job;
+    copy_node.resource_pool_week = original_node.resource_pool_week;
 
-    copy_node.project_map = original_node.project_map;
-    copy_node.job_map = original_node.job_map;
-    copy_node.resource_map = original_node.resource_map;
+    for (auto& [k, v] : original_node.project_map) {
+        copy_node.project_map[k] = v;
+    }
+    for (auto& [k, v] : original_node.job_map) {
+        copy_node.job_map[k] = v;
+    }
+    for (auto& [k, v] : original_node.resource_map) {
+        copy_node.resource_map[k] = v;
+    }
 }
 
 
-// 动态选择下一项月任务，先排实班次，再排虚班次，各类内部按开始时间升序。
-// 实班次为含 MP 槽位的月任务，PP/SP 虚班次不因 _A 或组合预留而改变分类。
-// 这里只调整选择顺序，实体占用和人员池继承仍由现有统一指派逻辑处理。
 void BranchBound::NodeManager::job_sequence_adjust(SingleNode& current_node, PreProcessing& processing) {
-    // 每个节点重新从剩余任务中选择，不修改预处理序列或父节点的任务池顺序。
-    current_node.current_job.clear();
-    int selected_priority = 2;
-    int selected_begin_time = 0;
-    for (const auto& job_id : current_node.job_pool) {
-        const auto& job = processing.data_set.jobs.at(job_id);
-
-        // 月层 MP 的职责与层级一致，优先完成其实体指派。
-        // DR1 关闭时，同一任务含多个角色且无法拆选，含 MP 的完整任务仍优先处理。
-        int priority = 1;
-        if (job.type == "M") {
-            for (const auto& [skill, role] : job.resource_skill_label) {
-                if (role == "MP") {
-                    priority = 0;
-                    break;
-                }
-            }
-        }
-
-        // 分类优先于时间，确保全部月度实班次先于月度虚班次。
-        // 同类且同一开始时刻保持原顺序，不增加稀缺性或负荷排序条件。
-        bool select_job = false;
-        if (priority < selected_priority) {
-            select_job = true;
-        }
-        else if (priority == selected_priority && job.begin_time_int < selected_begin_time) {
-            select_job = true;
-        }
-        if (select_job) {
-            current_node.current_job = job_id;
-            selected_priority = priority;
-            selected_begin_time = job.begin_time_int;
-        }
-    }
+    current_node.current_job = current_node.job_pool[0];
 }
 
 void BranchBound::NodeManager::resource_pool_adjust(SingleNode& current_node, PreProcessing& processing, Control& ctrl) {
@@ -926,7 +579,7 @@ void BranchBound::NodeManager::resource_pool_adjust(SingleNode& current_node, Pr
             for (auto& idx_res : v_res) {
                 auto& current_res = current_node.resource_map[idx_res];
                 // 判断分支是否可用
-                bool if_match = candidate_available(current_node, job_info, idx_res, res_label, processing);
+                bool if_match = BranchManager::interval_match_check(job, current_res, processing);
                 if (if_match) {
                     filtered_resource_pool.emplace_back(idx_res);
                 }
@@ -1001,20 +654,15 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
             std::ranges::sort(current_workload, [&](auto& a, auto& b) {
                 // 1. 开始负荷升序
                 if (a.second != b.second) {
-                    const auto return_value = a.second < b.second;
-                    return return_value;
+                    return a.second < b.second;
                 }
                 if (sch[a.first].size() != sch[b.first].size()) {
-                    const auto return_value = sch[a.first].size() < sch[b.first].size();
-                    return return_value;
+                    return sch[a.first].size() < sch[b.first].size();
                 }
-                // 月层松弛分配在负荷和模拟次数相同时优先选较常见的医生。
                 if (res[a.first].scarcity != res[b.first].scarcity) {
-                    const auto return_value = res[a.first].scarcity > res[b.first].scarcity;
-                    return return_value;
+                    return res[a.first].scarcity > res[b.first].scarcity;
                 }
-                const auto return_value = res[a.first].index < res[b.first].index;
-                return return_value;
+                return res[a.first].index < res[b.first].index;
             });
             for (auto& [res_id, workload] : current_workload) {
                 if (std::ranges::find(candidate_res, res_id) == candidate_res.end()) {
@@ -1067,16 +715,12 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
                     std::ranges::sort(current_workload, [&](auto& a, auto& b) {
                         // 1. 开始负荷升序
                         if (a.second != b.second) {
-                            const auto return_value = a.second < b.second;
-                            return return_value;
+                            return a.second < b.second;
                         }
-                        // 周层松弛分配在负荷相同时按持有人数降序，延迟使用稀有医生。
                         if (res[a.first].scarcity != res[b.first].scarcity) {
-                            const auto return_value = res[a.first].scarcity > res[b.first].scarcity;
-                            return return_value;
+                            return res[a.first].scarcity > res[b.first].scarcity;
                         }
-                        const auto return_value = res[a.first].index < res[b.first].index;
-                        return return_value;
+                        return res[a.first].index < res[b.first].index;
                     });
                     for (auto& [res_id, workload] : current_workload) {
                         if (std::ranges::find(candidate_res, res_id) == candidate_res.end()) {
@@ -1122,8 +766,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
                         int count = 0;
                         // 指派前重新整理医生的负荷情况
                         std::ranges::sort(current_workload, [](auto& a, auto& b) {
-                            const auto return_value = a.second < b.second;
-                            return return_value; // 按 value 升序
+                            return a.second < b.second; // 按 value 升序
                         });
                         for (auto& [res_id, workload] : current_workload) {
                             if (std::ranges::find(candidate_res, res_id) == candidate_res.end()) {
@@ -1194,10 +837,6 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
         // 记录不同医生执行该任务所需要占用的假期时间，选取其中最少的
         std::vector<double> current_occupation;
         for (auto& [skill_type, candidate_res] : res_pool) {
-            if (!PreProcessing::CommonUtils::occupies_time(job_info, job_info.resource_skill_label.at(skill_type))) {
-                continue;
-            }
-            current_occupation.clear();
             auto required_num = job_info.resource_skill_map[skill_type];
             int available_count = 0;
             // 在候选池中寻找不处于假期的医生
@@ -1218,7 +857,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
             // 如果非休假医生数量不足，产生强制假期占用缺口
             if (available_count < required_num) {
                 std::sort(current_occupation.begin(), current_occupation.end());
-                for (int idx = 0; idx < required_num - available_count && idx < static_cast<int>(current_occupation.size()); idx++) {
+                for (int idx = 0; idx < required_num - available_count; idx++) {
                     relaxed_holiday_occupation += current_occupation[idx];
                 }
             }
@@ -1231,7 +870,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
         obj2 = ctrl.weight_obj_holiday * (relaxed_holiday_occupation / 3600.0) / processing.data_set.total_achievable_holiday_hours;
     }
     else {
-        obj2 = 0.0;
+        obj2 = ctrl.weight_obj_holiday;
     }
 
     // 目标3 规培效果 越大越好
@@ -1254,7 +893,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
             total_efficiency += v_job.training_efficiency;
         }
     }
-    obj3 = ctrl.weight_obj_training * (1 - total_efficiency / processing.data_set.total_training_efficiency);
+    obj3 = ctrl.weight_obj_training * (processing.data_set.total_training_efficiency - total_efficiency);
 
     node.partial_lower_bound = {obj1, obj2, obj3};
     node.lower_bound = obj1 + obj2 + obj3;
@@ -1277,7 +916,7 @@ void BranchBound::LogicBendersManager::subproblem_alg(SingleNode& current_node, 
     NodeManager::node_copy(current_node, copied_node);
 
     // 排当前的周任务
-    bool week_feasible = subproblem_schedule(copied_node, processing, solution, week, "W", ctrl);
+    bool week_feasible = subproblem_schedule(copied_node, processing, solution, week, "W");
     if (!week_feasible) {
         current_node.benders_cut = 1;
         current_node.benders_cut_week = 1;
@@ -1285,7 +924,7 @@ void BranchBound::LogicBendersManager::subproblem_alg(SingleNode& current_node, 
     }
 
     // 排当前周对应的日任务
-    bool day_feasible = subproblem_schedule(copied_node, processing, solution, week, "D", ctrl);
+    bool day_feasible = subproblem_schedule(copied_node, processing, solution, week, "D");
     if (!day_feasible) {
         current_node.benders_cut = 1;
         current_node.benders_cut_day = 1;
@@ -1299,344 +938,147 @@ void BranchBound::LogicBendersManager::subproblem_alg(SingleNode& current_node, 
 
 
 bool BranchBound::LogicBendersManager::subproblem_schedule(SingleNode& current_node, PreProcessing& processing, Solution& solution, const std::string& week,
-                                                           const std::string& layer, const Control& ctrl) {
-    // 字典直接限定对应父班次人员，不再通过跨层时间窗或医生最后一次标签推断身份。
-    for (const auto& job_id : processing.data_set.job_week[week][layer]) {
-        if (current_node.job_map.at(job_id).status == 1) {
-            continue;
-        }
-        const auto& info = processing.data_set.jobs.at(job_id);
-        map_double_vec assignments;
-        // 周日验证使用与月层相同的指定方案，校验失败直接返回，不转入贪婪选择。
-        if (ctrl.guided_schedule_on) {
-            if (!NodeManager::guided_assignment(current_node, job_id, processing, ctrl, assignments)) {
-                return false;
+                                                           const std::string& layer) {
+    // 进入贪婪构造，指派当天的周任务
+    auto& res_pool = current_node.resource_pool_week[week][layer];
+    for (auto& job_id : processing.data_set.job_week[week][layer]) {
+        auto& job = current_node.job_map[job_id];
+        auto& job_info = processing.data_set.jobs[job_id];
+
+        std::vector<std::string> total_candidate_res = {};
+        // std::map<std::string, std::string> total_candidate_res_label = {};
+
+        for (auto& [res_skill, res_id_vec] : job_info.resource_pool) {
+            std::vector<std::string> candidate_res = {};
+            int required_num = job_info.resource_skill_map[res_skill];
+            // auto& skill_label = job_info.resource_skill_label[res_skill];
+            for (auto& res_id : res_id_vec) {
+                auto& res = current_node.resource_map[res_id];
+
+                // 过滤技能标签不符合
+                if (res.skill_label != job_info.label) {
+                    continue;
+                }
+                // 过滤不可用
+                if (std::ranges::find(res_pool, res_id) == res_pool.end()) {
+                    continue;
+                }
+                // 过滤时间窗
+                if (!BranchManager::interval_match_check(job, res, processing)) {
+                    continue;
+                }
+                candidate_res.emplace_back(res_id);
             }
-            NodeManager::apply_assignment(current_node, job_id, assignments, processing);
-            std::erase(current_node.job_pool_week[week][layer], job_id);
-            continue;
-        }
-        std::set<std::string> selected; // DR1 关闭时也保证同一分支内部各槽位互异
-        for (const auto& [skill, pool] : info.resource_pool) {
-            std::vector<std::string> candidates;
-            for (const auto& doctor : pool) {
-                if (!selected.contains(doctor) && NodeManager::candidate_available(current_node, info,
-                                                                                   doctor, info.resource_skill_label.at(skill), processing)) {
-                    candidates.push_back(doctor);
+
+            if (candidate_res.size() >= required_num) {
+                // 资源按照稀缺程度排序
+                std::ranges::sort(total_candidate_res, [&](const auto& a, const auto& b) {
+                    // 按 map 中对应的值从大到小排序
+                    return processing.data_set.resources[a].scarcity > processing.data_set.resources[b].scarcity;
+                });
+
+                for (int i = 0; i < required_num && i < candidate_res.size(); ++i) {
+                    total_candidate_res.emplace_back(candidate_res[i]);
+                    // total_candidate_res_label[candidate_res[i]] = skill_label;
                 }
             }
-            // 周日贪婪构造按 scarcity 降序选择，较常见的医生先用，较稀有的医生后用。
-            std::ranges::sort(candidates, [&](const auto& a, const auto& b) {
-                const bool before = processing.data_set.resources.at(a).scarcity > processing.data_set.resources.at(b).scarcity;
-                return before;
-            });
-            const int required = info.resource_skill_map.at(skill);
-            if (candidates.size() < static_cast<size_t>(required)) {
-                if (ctrl.lbbd_cut_on == 1) {
-                    add_benders_cut(current_node, processing, solution, job_id, skill);
-                }
-                return false;
-            }
-            for (int i = 0; i < required; ++i) {
-                assignments[skill].push_back(candidates[i]);
-                selected.insert(candidates[i]);
-            }
-        }
-        NodeManager::apply_assignment(current_node, job_id, assignments, processing);
-        std::erase(current_node.job_pool_week[week][layer], job_id);
-    }
-    return true;
-}
-
-
-// 所有割的验证和检查均排除可重排的周日贪婪结果。
-// 重建统一日历及父池，不能仅清空下级状态后仍沿用其时间扣减。
-BranchBound::SingleNode BranchBound::LogicBendersManager::monthly_projection(const SingleNode& node,
-                                                                             PreProcessing& processing) {
-    SingleNode monthly = node;
-    monthly.assigned_resources_by_original_job.clear();
-    for (auto& [id, resource] : monthly.resource_map) {
-        resource.dynamic_intervals = processing.data_set.resources.at(id).intervals;
-        resource.job_record.clear();
-        resource.current_workload = 0.0;
-        resource.current_holiday_occupation = 0.0;
-    }
-    for (auto& [id, decision] : monthly.job_map) {
-        if (processing.data_set.jobs.at(id).type == "M" && decision.status == 1) {
-            const auto assignments = decision.assigned_res_by_skill;
-            NodeManager::apply_assignment(monthly, id, assignments, processing);
-        }
-        else {
-            decision.status = 0;
-            decision.assigned_res_vec.clear();
-            decision.assigned_res_by_skill.clear();
-        }
-    }
-    return monthly;
-}
-
-// 在月层投影上检查联合支持，保留父池继承、角色时间窗和组合预留的既有规则。
-// 同一原班次的多个槽位共享医生容量，周日贪婪选择不作为证明中的固定条件。
-bool BranchBound::LogicBendersManager::check_support(const SingleNode& monthly, const LogicBendersCut& cut,
-                                                     PreProcessing& processing) {
-    const auto& anchor = processing.data_set.jobs.at(cut.target_job_id);
-    if (anchor.type != "W") {
-        return true;
-    }
-    auto targets = cut.target_job_ids;
-    if (targets.empty()) {
-        targets.push_back(cut.target_job_id);
-    }
-
-    // 为各需求名额建立候选邻接表。父槽位未完成时取静态并集，避免低估未来支持。
-    std::vector<std::vector<std::string>> slots;
-    for (const auto& id : targets) {
-        const auto& job = processing.data_set.jobs.at(id);
-        // 医生容量为一只适用于同一原班次，禁止将整周非重叠任务混入本匹配。
-        if (job.type != "W" || job.original_id != anchor.original_id) {
-            return true;
-        }
-        std::set<std::string> possible;
-        const auto pool = monthly.assigned_resources_by_original_job.find(job.monthly_project_id);
-        if (pool != monthly.assigned_resources_by_original_job.end()) {
-            possible.insert(pool->second.begin(), pool->second.end());
-        }
-        for (const auto& [parent_id, parent] : processing.data_set.jobs) {
-            if (parent.type == "M" && parent.original_id == job.monthly_project_id && monthly.job_map.at(parent_id).status != 1) {
-                for (const auto& [skill, doctors] : parent.resource_pool) {
-                    possible.insert(doctors.begin(), doctors.end());
-                }
-            }
-        }
-        for (const auto& [skill, required] : job.resource_skill_map) {
-            if (cut.target_job_ids.empty() && skill != cut.target_skill) {
-                continue;
-            }
-            const bool full = PreProcessing::CommonUtils::occupies_time(job, job.resource_skill_label.at(skill));
-            std::vector<std::string> candidates;
-            for (const auto& doctor : job.resource_pool.at(skill)) {
-                if (possible.contains(doctor) && BranchManager::interval_match_check(monthly.job_map.at(id),
-                                                                                     monthly.resource_map.at(doctor), monthly, processing, full)) {
-                    candidates.push_back(doctor);
-                }
-            }
-            if (candidates.size() < static_cast<size_t>(required)) {
-                return false;
-            }
-            for (int index = 0; index < required; ++index) {
-                slots.push_back(candidates);
-            }
-        }
-    }
-
-    // 每个名额寻找增广路，匹配失败即证明至少一组槽位的联合候选不足。
-    std::map<std::string, int> matched;
-    for (int index = 0; index < static_cast<int>(slots.size()); ++index) {
-        std::set<std::string> visited;
-        if (!match_support_slot(slots, index, matched, visited)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// 查找增广路，医生已被匹配时尝试为其原槽位另找人选，再将医生交给当前槽位。
-bool BranchBound::LogicBendersManager::match_support_slot(const std::vector<std::vector<std::string>>& slots,
-                                                          const int slot, std::map<std::string, int>& matched, std::set<std::string>& visited) {
-    // 单次增广中的已访问医生不再重复进入，保证递归终止。
-    for (const auto& doctor : slots.at(slot)) {
-        if (!visited.insert(doctor).second) {
-            continue;
-        }
-        const auto previous = matched.find(doctor);
-        if (previous == matched.end()) {
-            matched[doctor] = slot;
-            return true;
-        }
-        // 允许已有槽位重排，不依赖贪婪构造时的实际选人顺序。
-        if (match_support_slot(slots, previous->second, matched, visited)) {
-            matched[doctor] = slot;
-            return true;
-        }
-    }
-    return false;
-}
-
-// 比较完整槽位集合，未决定或已改变的条件都不能触发具体组合割。
-bool BranchBound::LogicBendersManager::match_no_good_cut(const SingleNode& node, const LogicBendersCut& cut) {
-    if (cut.forbidden_assignments.empty()) {
-        return false;
-    }
-    for (const auto& [id, slots] : cut.forbidden_assignments) {
-        const auto it = node.job_map.find(id);
-        if (it == node.job_map.end() || it->second.status != 1) {
-            return false;
-        }
-        auto actual = it->second.assigned_res_by_skill;
-        for (auto& [skill, doctors] : actual) {
-            std::ranges::sort(doctors);
-        }
-        if (actual != slots) {
-            return false;
-        }
-    }
-    return true;
-}
-
-BranchBound::LogicBendersCut BranchBound::LogicBendersManager::build_no_good_cut(const SingleNode& monthly,
-                                                                                 const LogicBendersCut& support, PreProcessing& processing) {
-    LogicBendersCut cut;
-    cut.target_job_id = support.target_job_id;
-    cut.target_skill = support.target_skill;
-    cut.target_job_ids = support.target_job_ids;
-    // 按任务逐项删除并重新验证支持条件。只有删除后仍被证明不可行的条件才可移除。
-    // 未指派父槽位重新纳入静态候选，因此不会把“暂时未选入”误当成“永远不可选”。
-    // 得到任务槽位集合上的删除不可约解释，不等同于人员级最小基数冲突集。
-    SingleNode reduced = monthly;
-    for (const auto& [id, decision] : monthly.job_map) {
-        if (processing.data_set.jobs.at(id).type != "M" || decision.status != 1) {
-            continue;
-        }
-        reduced.job_map.at(id).status = 0;
-        auto relaxed = monthly_projection(reduced, processing);
-        if (check_support(relaxed, support, processing)) {
-            reduced.job_map.at(id).status = 1;
-        }
-        else {
-            reduced = std::move(relaxed);
-        }
-    }
-    for (const auto& [id, decision] : reduced.job_map) {
-        if (processing.data_set.jobs.at(id).type == "M" && decision.status == 1) {
-            cut.forbidden_assignments[id] = decision.assigned_res_by_skill;
-            for (auto& [skill, doctors] : cut.forbidden_assignments[id]) {
-                std::ranges::sort(doctors);
-            }
-        }
-    }
-    return cut;
-}
-
-bool BranchBound::LogicBendersManager::insert_cut(LogicBendersCut cut, Solution& solution) {
-    for (const auto& previous : solution.logic_cuts) {
-        // 联合割以槽位任务集合为身份，同一集合从不同失败槽位触发时仍只保留一次。
-        bool same_target = previous.target_job_ids == cut.target_job_ids;
-        if (previous.target_job_ids.empty() && cut.target_job_ids.empty()) {
-            same_target = previous.target_job_id == cut.target_job_id && previous.target_skill == cut.target_skill;
-        }
-        if (previous.cut_type == cut.cut_type && same_target && previous.forbidden_assignments == cut.forbidden_assignments) {
-            ++solution.cuts_duplicates;
-            return false;
-        }
-    }
-    if (cut.cut_type == 1) {
-        ++solution.cuts_support_generated;
-    }
-    else {
-        ++solution.cuts_no_good_generated;
-    }
-    solution.logic_cuts.push_back(cut);
-    ++solution.benders_cuts_generated;
-    return true;
-}
-
-void BranchBound::LogicBendersManager::add_benders_cut(SingleNode& current_node, PreProcessing& processing,
-                                                       Solution& solution, const std::string& failed_job, const std::vector<std::string>& skill) {
-    if (processing.data_set.jobs.at(failed_job).type != "W") {
-        ++solution.cuts_unproved_failures;
-        return;
-    }
-    LogicBendersCut support;
-    support.cut_type = 1;
-    support.target_job_id = failed_job;
-    support.target_skill = skill;
-    // 收集同一原周班次的全部槽位，包括已安排、失败及尚未处理的子任务。
-    const auto& failed = processing.data_set.jobs.at(failed_job);
-    for (const auto& [id, job] : processing.data_set.jobs) {
-        if (job.type == "W" && job.original_id == failed.original_id) {
-            support.target_job_ids.push_back(id);
-        }
-    }
-    const auto monthly = monthly_projection(current_node, processing);
-    if (check_support(monthly, support, processing)) {
-        // 清除下级选择后联合匹配仍可行，不能据一次贪婪失败发布月层割。
-        ++solution.cuts_unproved_failures;
-        return;
-    }
-    ++solution.cuts_certified_failures;
-    // 删除不必要的子任务并复验，保留导致联合匹配不足的任务集合。
-    // DR1 关闭时以完整任务为单位缩减，不宣称获得技能槽位级最小冲突。
-    const auto targets = support.target_job_ids;
-    for (const auto& id : targets) {
-        if (support.target_job_ids.size() <= 1) {
-            break;
-        }
-        auto relaxed = support;
-        std::erase(relaxed.target_job_ids, id);
-        if (!check_support(monthly, relaxed, processing)) {
-            support = std::move(relaxed);
-        }
-    }
-
-    // 已有支持条件完整覆盖该类缺陷，不反复存储不同尾部的完整组合割。
-    for (const auto& previous : solution.logic_cuts) {
-        if (previous.cut_type == 1 && previous.target_job_ids == support.target_job_ids) {
-            ++solution.cuts_duplicates;
-            return;
-        }
-    }
-    auto no_good = build_no_good_cut(monthly, support, processing);
-    // 空前提表示静态数据已缺少支持，仅保留支持割，避免存储无法匹配的空组合。
-    if (!no_good.forbidden_assignments.empty()) {
-        insert_cut(no_good, solution);
-    }
-    insert_cut(support, solution);
-}
-
-void BranchBound::LogicBendersManager::benders_branch_cut(SingleNode& current_node, PreProcessing& processing,
-                                                          std::vector<SingleBranch>& branches, Solution& solution, Control& ctrl) {
-    if (ctrl.lbbd_cut_on != 1 || solution.logic_cuts.empty()) {
-        return;
-    }
-    std::vector<SingleBranch> kept;
-    for (auto& branch : branches) {
-        // 使用现有复制与登记函数构造预期状态，不污染父节点的日历及人员字典。
-        auto trial = NodeManager::sub_node_generation(current_node, branch, processing);
-        SingleNode monthly;
-        bool projected = false;
-        bool rejected = false;
-        for (auto& cut : solution.logic_cuts) {
-            ++solution.cuts_checks;
-            bool hit = false;
-            if (cut.cut_type == 0) {
-                hit = match_no_good_cut(trial, cut);
-            }
-            else if (cut.cut_type == 1) {
-                if (!projected) {
-                    monthly = monthly_projection(trial, processing);
-                    projected = true;
-                }
-                hit = !check_support(monthly, cut, processing);
-            }
-            if (hit) {
-                if (ctrl.guided_schedule_on) {
-                    std::cout << "[guide] Branch rejected by cut: task=" << current_node.current_job
-                        << " cut_type=" << cut.cut_type << " target=" << cut.target_job_id << "\n";
-                }
-                ++cut.hits;
-                rejected = true;
-                ++solution.cuts_pruned_branches;
-                ++solution.pruned_by_infeasibility;
+            else {
+                total_candidate_res = {};
                 break;
             }
         }
-        if (!rejected) {
-            kept.push_back(branch);
+
+        if (!total_candidate_res.empty()) {
+            // 更新资源信息
+            std::vector<int> occupied_interval = {job_info.begin_time_int, job_info.end_time_int};
+            for (auto& res_id : total_candidate_res) {
+                auto& res = current_node.resource_map[res_id];
+                auto& res_info = processing.data_set.resources[res_id];
+
+                if (layer == "W") {
+                    if (res.identity_label == "PP") {
+                        res.job_record.emplace_back(job_id);
+                        // 更新资源的时间窗
+                        IntervalCalculator::intervals_minus(res.dynamic_weekly_intervals, occupied_interval);
+                        // 更新假期占用
+                        auto occupied_length = CommonUtils::calculate_overlap_interval(occupied_interval, res_info.holiday_intervals);
+                        res.current_holiday_occupation += occupied_length;
+                        res.current_workload += job_info.workload;
+                    }
+                    else {
+                        // 扣除当前时间窗(不一定是完全匹配,时间窗可能仅存在交集)并增加下层时间窗
+                        auto occupied_itv_real = IntervalCalculator::intervals_minus(res.dynamic_weekly_intervals, occupied_interval);
+                        // 增加下层时间窗
+                        IntervalCalculator::intervals_plus(res.dynamic_daily_intervals, occupied_itv_real);
+                        current_node.resource_pool_week[week]["D"].emplace_back(res_id);
+                        continue;
+                    }
+                }
+
+                if (layer == "D") {
+                    res.job_record.emplace_back(job_id);
+                    // 更新资源的时间窗
+                    IntervalCalculator::intervals_minus(res.dynamic_daily_intervals, occupied_interval);
+                    // 更新假期占用
+                    auto occupied_length = CommonUtils::calculate_overlap_interval(occupied_interval, res_info.holiday_intervals);
+                    res.current_holiday_occupation += occupied_length;
+                    res.current_workload += job_info.workload;
+                }
+            }
+            // 更新任务信息
+            job.status = 1;
+            job.assigned_res_vec = total_candidate_res;
+        }
+        // 生成割
+        else {
+            add_benders_cut(current_node, processing, solution);
+            return false;
         }
     }
-    branches = std::move(kept);
+    return true;
 }
 
+void BranchBound::LogicBendersManager::add_benders_cut(SingleNode& current_node, PreProcessing& processing, Solution& solution) {
+}
+
+void BranchBound::LogicBendersManager::benders_branch_cut(SingleNode& current_node, PreProcessing& processing, std::vector<SingleBranch>& sub_branches,
+                                                          Solution& solution, Control& ctrl) {
+    // 割生效且割池非空时触发校验
+    if (ctrl.lbbd_cut_on != 1 || solution.logic_cuts.empty()) {
+        return;
+    }
+
+    // 标记被剔除的分支
+    std::vector<bool> to_remove(sub_branches.size(), false);
+
+    for (auto& branch : sub_branches) {
+        bool feasibility = true;
+        for (auto& cut : solution.logic_cuts) {
+            if (cut.cut_type == 1) {
+                feasibility = false;
+                break;
+            }
+        }
+        if (feasibility) {
+            to_remove.emplace_back(0);
+        }
+        else {
+            to_remove.emplace_back(1);
+        }
+    }
+
+    // 移除被剔除的分支
+    std::vector<SingleBranch> filtered;
+    for (size_t i = 0; i < sub_branches.size(); ++i) {
+        if (!to_remove[i]) {
+            filtered.push_back(sub_branches[i]);
+        }
+    }
+
+    // 记录被割的分支数
+    solution.pruned_by_infeasibility += static_cast<int>(sub_branches.size()) - static_cast<int>(filtered.size());
+    sub_branches = filtered;
+}
 
 void BranchBound::IntervalCalculator::intervals_plus(std::vector<std::vector<int>>& intervals, const std::vector<std::vector<int>>& new_intervals) {
     if (new_intervals.empty()) {
@@ -1649,8 +1091,7 @@ void BranchBound::IntervalCalculator::intervals_plus(std::vector<std::vector<int
     // 2. 按起点排序
     std::sort(intervals.begin(), intervals.end(),
               [](const std::vector<int>& a, const std::vector<int>& b) {
-                  const auto return_value = a[0] < b[0];
-                  return return_value;
+                  return a[0] < b[0];
               });
 
     // 3. 合并相邻/重叠区间

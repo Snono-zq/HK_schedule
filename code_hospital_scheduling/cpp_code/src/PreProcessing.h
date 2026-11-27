@@ -17,8 +17,6 @@ public:
     // 任务类
     class Job {
     public:
-        bool is_combined = false;
-        std::vector<std::string> member_job_ids; // 有序成员，首成员保留下级关系
         int index = 0; // 唯一数字索引
         int begin_time_int = 0;
         int end_time_int = 0;
@@ -31,7 +29,6 @@ public:
         double training_efficiency = 0.0; // 班次的培训价值
 
         std::string id; // 唯一字符串索引
-        std::string original_id; // 拆分前的班次实例 ID，用于规则匹配
         std::string label; // 任务拆分后会得到的标签
         std::string project_id;
         std::string monthly_project_id;
@@ -55,9 +52,7 @@ public:
         int index = 0; // 唯一数字索引
         std::string id; // 唯一字符串索引
 
-        // 医生所有标签中最少的持有人数，按本次输入医生集合静态计算。
-        // 数值越小表示医生越稀有，延迟使用稀有医生时应优先选择数值较大的候选。
-        int scarcity = 0;
+        int scarcity = 0; // 资源拥有的最稀有的标签，其在所有资源中出现的次数，代表稀缺程度
 
         std::vector<std::string> identity = {};
         std::vector<std::string> role = {};
@@ -78,8 +73,6 @@ public:
         // 原始的一级信息，以及参数
         std::map<std::string, Project> projects;
         std::map<std::string, Job> jobs;
-        std::map<std::string, Job> original_jobs; // 组合前的完整任务信息
-        map_vec member_to_combined_jobs; // 原实例/DR1 子任务到组合任务
         std::map<std::string, Resource> resources;
 
         std::vector<std::string> scheduling_horizon = {
@@ -174,22 +167,9 @@ public:
         static bool match_check(const std::vector<std::string>& skills_vec, Resource& res);
     };
 
-    // 特殊规则的静态预处理
-    class RuleAnalysis {
-    public:
-        static void avoided_analysis(const DataReader& reader, DataSet& data_set);
-        // 读取启用的衔接规则，配对月任务并替换为包含空档的组合任务
-        // 输入须已建立资源池并完成避让；输出更新 jobs、original_jobs 和成员映射
-        // 实现在 PreProcessing.cpp，属于本类的静态预处理职责
-        static void association_analysis(const DataReader& reader, DataSet& data_set);
-    };
-
     // 通用功能函数
     class CommonUtils {
     public:
-        // 普通任务只在 M/MP、W/PP、D/SP 时实体占用。组合及 _A 月任务保留特殊占用。
-        static bool is_primary_role(const Job& job, const std::string& role);
-        static bool occupies_time(const Job& job, const std::string& role);
         static std::vector<std::string> string_split(const std::string& str, char split);
         static int string_to_int(const std::string& str, const std::string& column_name);
         // 将任意时间字符串转换为整数，如果给了基准时间则转换为相对于基准时间的整数

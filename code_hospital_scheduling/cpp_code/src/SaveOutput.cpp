@@ -23,19 +23,9 @@ void SaveOutput::monthly_schedule_output(BranchBound& bb, PreProcessing& process
         if (job_decision.status == 0) {
             continue;
         }
-        const auto& info = processing.data_set.jobs.at(job_id);
-        std::vector<std::string> members = {job_id};
-        if (info.is_combined) {
-            members = info.member_job_ids;
-        }
-        for (const auto& member : members) {
-            const auto* original = &info;
-            if (info.is_combined) {
-                original = &processing.data_set.original_jobs.at(member);
-            }
-            for (const auto& res_id : job_decision.assigned_res_vec) {
-                doctor_date_shifts[res_id][original->date_time_str].push_back(original->id);
-            }
+        auto date = processing.data_set.jobs[job_id].date_time_str;
+        for (auto res_id : job_decision.assigned_res_vec) {
+            doctor_date_shifts[res_id][date].push_back(job_id);
         }
     }
 
@@ -65,9 +55,7 @@ void SaveOutput::monthly_schedule_output(BranchBound& bb, PreProcessing& process
                     // 多个班次用 ';' 连接
                     const auto& shifts = it->second;
                     for (size_t i = 0; i < shifts.size(); ++i) {
-                        if (i > 0) {
-                            out << ";";
-                        }
+                        if (i > 0) out << ";";
                         out << shifts[i];
                     }
                 }
@@ -112,21 +100,6 @@ void SaveOutput::algorithm_performance(BranchBound& bb) {
     std::cout << std::format("Optimality Gap:         {:.2f}%", solution.optimality_gap_percent) << "\n";
     std::cout << "Benders Cuts Generated: " << solution.benders_cuts_generated << "\n";
     std::cout << "Subproblem Calls:       " << solution.benders_subproblem_calls << "\n";
-    std::cout << "Support Cuts Generated: " << solution.cuts_support_generated << "\n";
-    std::cout << "No-good Cuts Generated: " << solution.cuts_no_good_generated << "\n";
-    std::cout << "Cut Duplicates:         " << solution.cuts_duplicates << "\n";
-    std::cout << "Cut Checks:             " << solution.cuts_checks << "\n";
-    std::cout << "Branches Pruned by Cuts:" << solution.cuts_pruned_branches << "\n";
-    std::cout << "Certified Failures:     " << solution.cuts_certified_failures << "\n";
-    std::cout << "Unproved Failures:      " << solution.cuts_unproved_failures << "\n";
-    for (const auto& cut : solution.logic_cuts) {
-        std::cout << "[cut] type=" << cut.cut_type << " target=" << cut.target_job_id
-                  << " hits=" << cut.hits << " conditions=" << cut.forbidden_assignments.size() << " jobs=";
-        for (const auto& id : cut.target_job_ids) {
-            std::cout << id << ';';
-        }
-        std::cout << "\n";
-    }
     std::cout << "========================================\n";
 }
 
@@ -145,21 +118,17 @@ void SaveOutput::save_algorithm_performance_csv(const BranchBound& bb) {
     auto to_str = [](auto v) {
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(6) << v;
-        const auto return_value = oss.str();
-        return return_value;
+        return oss.str();
     };
 
     // 辅助：把 vector<double> 序列化为 "a;b;c"
     auto join_doubles = [](const std::vector<double>& v) {
         std::ostringstream oss;
         for (size_t i = 0; i < v.size(); ++i) {
-            if (i > 0) {
-                oss << ';';
-            }
+            if (i > 0) oss << ';';
             oss << std::fixed << std::setprecision(4) << v[i];
         }
-        const auto return_value = oss.str();
-        return return_value;
+        return oss.str();
     };
 
     // 辅助：CSV 字段转义，仅在含逗号、引号或换行时加引号
@@ -171,9 +140,7 @@ void SaveOutput::save_algorithm_performance_csv(const BranchBound& bb) {
         }
         std::string out = "\"";
         for (char c : s) {
-            if (c == '"') {
-                out += "\"\"";
-            }
+            if (c == '"') out += "\"\"";
             else out += c;
         }
         out += "\"";
@@ -204,13 +171,6 @@ void SaveOutput::save_algorithm_performance_csv(const BranchBound& bb) {
         {"solution_updates", to_str(solution.solution_update_time)},
         {"benders_cuts_generated", to_str(solution.benders_cuts_generated)},
         {"benders_subproblem_calls", to_str(solution.benders_subproblem_calls)},
-        {"cuts_support_generated", to_str(solution.cuts_support_generated)},
-        {"cuts_no_good_generated", to_str(solution.cuts_no_good_generated)},
-        {"cuts_duplicates", to_str(solution.cuts_duplicates)},
-        {"cuts_checks", to_str(solution.cuts_checks)},
-        {"cuts_pruned_branches", to_str(solution.cuts_pruned_branches)},
-        {"cuts_certified_failures", to_str(solution.cuts_certified_failures)},
-        {"cuts_unproved_failures", to_str(solution.cuts_unproved_failures)},
     };
 
     for (const auto& [metric, value] : rows) {
@@ -218,32 +178,6 @@ void SaveOutput::save_algorithm_performance_csv(const BranchBound& bb) {
             << csv_escape(value) << '\n';
     }
 
-    // 保留逐割信息，便于核对生成的割是否真正命中及其冲突条件规模。
-    for (size_t index = 0; index < solution.logic_cuts.size(); ++index) {
-        const auto& cut = solution.logic_cuts[index];
-        const auto prefix = "cut_" + std::to_string(index + 1) + "_";
-        ofs << prefix << "type," << cut.cut_type << '\n';
-        ofs << prefix << "target," << csv_escape(cut.target_job_id) << '\n';
-        ofs << prefix << "hits," << cut.hits << '\n';
-        ofs << prefix << "conditions," << cut.forbidden_assignments.size() << '\n';
-        std::string skill_text;
-        for (const auto& tag : cut.target_skill) {
-            if (!skill_text.empty()) {
-                skill_text += ';';
-            }
-            skill_text += tag;
-        }
-        ofs << prefix << "skill," << csv_escape(skill_text) << '\n';
-        // 联合割保留全部目标任务，便于区分单槽位不足与多槽位竞争。
-        std::string target_text;
-        for (const auto& id : cut.target_job_ids) {
-            if (!target_text.empty()) {
-                target_text += ';';
-            }
-            target_text += id;
-        }
-        ofs << prefix << "jobs," << csv_escape(target_text) << '\n';
-    }
     ofs.flush();
     ofs.close();
 }
