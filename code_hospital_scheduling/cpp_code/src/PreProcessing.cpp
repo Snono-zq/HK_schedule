@@ -18,6 +18,7 @@ void PreProcessing::main_preprocessing(DataReader& reader) {
     std::cout << std::format("[Info] Finish Model: Pre_processing\n") << std::endl;
 }
 
+// 初始化拆分任务，只填充单组需求的新字段。
 void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, DataSet& data_set) {
     std::string table_name = "shift";
     if (!reader.data_set.csv_files_dict.contains(table_name)) {
@@ -29,98 +30,63 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
     auto data_read = reader.data_set.csv_files_dict[table_name];
     int index = 1;
     int index_row = 0;
-    // int max_job_num = std::stoi(reader.data_set.global_parameter_dict["max_job_num"]);
-    int max_job_num = CommonUtils::string_to_int(reader.data_set.global_parameter_dict["max_job_num"], "max_job_num");
-    bool split_multi_skill = (reader.data_set.global_parameter_dict["domain_reduction_1_on"] == "1");
-
-    // 1. 解析技能字符串 (例如 "role:A; role:B" -> ["A", "B"])
-    auto parse_skills = [](const std::string& label) {
-        std::vector<std::string> skills = {};
-        if (label.find('/') != std::string::npos) {
-            auto label_vec = CommonUtils::string_split(label, '/');
-            for (auto& single_label : label_vec) {
-                auto sub_skill = CommonUtils::string_split(single_label, ':');
-                if (sub_skill.size() > 1) skills.emplace_back(sub_skill[1]);
-            }
-        }
-        else {
-            auto sub_skill = CommonUtils::string_split(label, ':');
-            if (sub_skill.size() > 1) skills.emplace_back(sub_skill[1]);
-        }
-        return skills;
-    };
-
-    // 2. 给任务赋值公共基础属性
-    auto set_basic_info = [](Job& job, const auto& row) {
-        job.project_id = row.at("project_id");
-        job.monthly_project_id = row.at("monthly_project_id");
-        job.weekly_project_id = row.at("weekly_project_id");
-        job.type = row.at("type");
-        job.duty_model = row.at("duty_model");
-        job.begin_time_str = row.at("begin_time");
-        job.begin_time_int = CommonUtils::string_to_timestamp(job.begin_time_str);
-        job.end_time_str = row.at("end_time");
-        job.end_time_int = CommonUtils::string_to_timestamp(job.end_time_str);
-        job.duration = job.end_time_int - job.begin_time_int;
-        job.date_time_str = CommonUtils::string_split(job.begin_time_str, '_')[0];
-        job.workload = std::stod(row.at("workload"));
-        job.training_efficiency = std::stod(row.at("training_efficiency"));
-        job.upper_job = row.at("upper_shift");
-        job.week_id = row.at("week_id");
-    };
+    // 新字段仅表示拆分后的一组需求，禁止继续使用未拆分输入。
+    if (reader.data_set.global_parameter_dict["domain_reduction_1_on"] != "1") {
+        std::cout << "[Error] New job fields require domain_reduction_1_on=1" << std::endl;
+        std::exit(1);
+    }
 
     // ==== 主循环逻辑 ====
     for (auto& row : data_read) {
-        if (split_multi_skill) {
-            auto skill_items = CommonUtils::string_split(row.at("res_skill"), ';');
-            auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
-            auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
+        auto skill_items = CommonUtils::string_split(row.at("res_skill"), ';');
+        auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
+        auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
 
-            for (size_t idx = 0; idx < skill_items.size(); ++idx) {
-                auto label = skill_items[idx];
-                Job single_job;
-
-                // 唯一标识
-                single_job.id = std::format("{}_{}", row.at("id"), label);
-                single_job.label = label;
-                single_job.index = index;
-
-                // 解析技能与需求数
-                auto skills = parse_skills(label);
-                // single_job.resource_skill_map[skills] = std::stoi(num_items[idx]);
-                single_job.resource_skill_map[skills] = CommonUtils::string_to_int(num_items[idx], "res_num");
-                single_job.resource_skill_label[skills] = label_items[idx];
-                single_job.skill_scarcity = static_cast<double>(skills.size());
-
-                // 设置基础属性
-                set_basic_info(single_job, row);
-
-                // 存储
-                data_set.jobs[single_job.id] = single_job;
-                index++;
-            }
-        }
-        else {
+        for (size_t idx = 0; idx < skill_items.size(); ++idx) {
+            auto label = skill_items[idx];
             Job single_job;
 
             // 唯一标识
-            single_job.id = row.at("id");
+            single_job.id = std::format("{}_{}", row.at("id"), label);
             single_job.index = index;
 
-            // 解析技能与需求数（多技能合并版）
-            auto skill_items = CommonUtils::string_split(row.at("res_skill"), ';');
-            auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
-            auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
-
-            for (size_t idx = 0; idx < skill_items.size(); ++idx) {
-                auto skills = parse_skills(skill_items[idx]);
-                // single_job.resource_skill_map[skills] = std::stoi(num_items[idx]);
-                single_job.resource_skill_map[skills] = CommonUtils::string_to_int(num_items[idx], "res_num");
-                single_job.resource_skill_label[skills] = label_items[idx];
+            // 解析技能与需求数
+            std::vector<std::string> skills;
+            for (const auto& skill_tag : CommonUtils::string_split(label, '/')) {
+                auto sub_skill = CommonUtils::string_split(skill_tag, ':');
+                if (sub_skill.size() > 1) {
+                    skills.emplace_back(sub_skill[1]);
+                }
             }
+            single_job.skill_scarcity = static_cast<double>(skills.size());
+
+            single_job.resource_skill = skills;
+            single_job.resource_num = CommonUtils::string_to_int(num_items[idx], "res_num");
+            single_job.resource_label = label_items[idx];
 
             // 设置基础属性
-            set_basic_info(single_job, row);
+            single_job.project_id = row.at("id");
+            single_job.monthly_project_id = row.at("monthly_project_id");
+            single_job.weekly_project_id = row.at("weekly_project_id");
+            single_job.type = row.at("type");
+            // 实职责占用医生时间，其他职责仅登记人员池。
+            single_job.label_type = "virtual";
+            if ((single_job.type == "M" && single_job.resource_label == "MP") ||
+                (single_job.type == "W" && single_job.resource_label == "PP") ||
+                (single_job.type == "D" && single_job.resource_label == "SP")) {
+                single_job.label_type = "real";
+            }
+            single_job.duty_model = row.at("duty_model");
+            single_job.begin_time_str = row.at("begin_time");
+            single_job.begin_time_int = CommonUtils::string_to_timestamp(single_job.begin_time_str);
+            single_job.end_time_str = row.at("end_time");
+            single_job.end_time_int = CommonUtils::string_to_timestamp(single_job.end_time_str);
+            single_job.duration = single_job.end_time_int - single_job.begin_time_int;
+            single_job.date_time_str = CommonUtils::string_split(single_job.begin_time_str, '_')[0];
+            single_job.workload = std::stod(row.at("workload"));
+            single_job.training_efficiency = std::stod(row.at("training_efficiency"));
+            single_job.upper_job = row.at("upper_shift");
+            single_job.week_id = row.at("week_id");
 
             // 存储
             data_set.jobs[single_job.id] = single_job;
@@ -128,12 +94,70 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
         }
 
         index_row++;
-        if (index >= max_job_num) {
-            break;
-        }
     }
     std::cout << std::format("[Info] File load successfully: {}, loaded row number: {}, item number: {}", table_name, index_row, index - 1) << std::endl;
 }
+
+// 初始化未拆分任务，每行保留一个任务并记录各技能组的需求人数及职责。
+void PreProcessing::JobPreprocessing::job_preprocessing_mp(DataReader& reader, DataSet& data_set) {
+    // 读取任务表，沿用现有缺表处理和日志格式。
+    std::string table_name = "shift";
+    if (!reader.data_set.csv_files_dict.contains(table_name)) {
+        std::cout << std::format("[Info] File not found: {} ", table_name) << std::endl;
+        return;
+    }
+    std::cout << std::format("[Info] File found: {}", table_name) << std::endl;
+    auto data_read = reader.data_set.csv_files_dict[table_name];
+    int index = 1;
+    int index_row = 0;
+
+    for (const auto& row : data_read) {
+        // 未拆分任务直接使用原任务编号。
+        Job single_job;
+        single_job.id = row.at("id");
+        single_job.index = index;
+
+        // 各技能组分别保存在原有 map 中，不合并为单组需求。
+        auto skill_items = CommonUtils::string_split(row.at("res_skill"), ';');
+        auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
+        auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
+        for (size_t idx = 0; idx < skill_items.size(); ++idx) {
+            std::vector<std::string> skills;
+            for (const auto& skill_tag : CommonUtils::string_split(skill_items[idx], '/')) {
+                auto sub_skill = CommonUtils::string_split(skill_tag, ':');
+                if (sub_skill.size() > 1) {
+                    skills.emplace_back(sub_skill[1]);
+                }
+            }
+            single_job.resource_skill_map[skills] = CommonUtils::string_to_int(num_items[idx], "res_num");
+            single_job.resource_skill_label[skills] = label_items[idx];
+        }
+
+        // 设置任务的公共属性。
+        single_job.project_id = row.at("id");
+        single_job.monthly_project_id = row.at("monthly_project_id");
+        single_job.weekly_project_id = row.at("weekly_project_id");
+        single_job.type = row.at("type");
+        single_job.duty_model = row.at("duty_model");
+        single_job.begin_time_str = row.at("begin_time");
+        single_job.begin_time_int = CommonUtils::string_to_timestamp(single_job.begin_time_str);
+        single_job.end_time_str = row.at("end_time");
+        single_job.end_time_int = CommonUtils::string_to_timestamp(single_job.end_time_str);
+        single_job.duration = single_job.end_time_int - single_job.begin_time_int;
+        single_job.date_time_str = CommonUtils::string_split(single_job.begin_time_str, '_')[0];
+        single_job.workload = std::stod(row.at("workload"));
+        single_job.training_efficiency = std::stod(row.at("training_efficiency"));
+        single_job.upper_job = row.at("upper_shift");
+        single_job.week_id = row.at("week_id");
+
+        // 写入任务集合并更新统计。
+        data_set.jobs[single_job.id] = single_job;
+        ++index;
+        ++index_row;
+    }
+    std::cout << std::format("[Info] File load successfully: {}, loaded row number: {}, item number: {}", table_name, index_row, index - 1) << std::endl;
+}
+
 
 void PreProcessing::ResourcePreprocessing::resource_preprocessing(DataReader& reader, DataSet& data_set) {
     std::string table_name = "physician";
@@ -213,31 +237,30 @@ void PreProcessing::AdvancedPreprocessing::job_resource_analysis(DataSet& data_s
     }
 
     for (auto& [k_job,v_job] : data_set.jobs) {
-        for (auto& [k_job_skill,v_job_skill] : v_job.resource_skill_map) {
-            for (auto& [k_res, v_res] : data_set.resources) {
-                auto if_match = match_check(k_job_skill, v_res);
-                if (if_match) {
-                    v_job.resource_pool[k_job_skill].emplace_back(k_res);
-                }
+        for (auto& [k_res, v_res] : data_set.resources) {
+            auto if_match = match_check(v_job.resource_skill, v_res);
+            if (if_match) {
+                v_job.resource_pool_vec.emplace_back(k_res);
             }
-            // 更新最小、最大的资源池数量
-            int current_size = static_cast<int>(v_job.resource_pool[k_job_skill].size());
-
-            v_job.min_res_pool_size = std::min(v_job.min_res_pool_size, current_size);
-            v_job.max_res_pool_size = std::max(v_job.max_res_pool_size, current_size);
         }
+        // 更新最小、最大的资源池数量
+        int current_size = static_cast<int>(v_job.resource_pool_vec.size());
+
+        v_job.min_res_pool_size = std::min(v_job.min_res_pool_size, current_size);
+        v_job.max_res_pool_size = std::max(v_job.max_res_pool_size, current_size);
 
         // 计算技能稀缺度：基于技能持有者总数
         double scarcity_num = 999.0;
-        for (auto& [k_skill_vec, need_num] : v_job.resource_skill_map) {
-            for (auto& skill : k_skill_vec) {
-                scarcity_num = std::min<double>(scarcity_num, data_set.skill_holder_count[skill]);
-            }
+        for (auto& skill : v_job.resource_skill) {
+            scarcity_num = std::min<double>(scarcity_num, data_set.skill_holder_count[skill]);
         }
+
         v_job.skill_scarcity -= scarcity_num / 100;
     }
 }
 
+
+// 使用单组需求统计工作量，保留任务分类和排序逻辑。
 void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     auto& jobs = data_set.jobs;
     double total_training_efficiency = 0.0;
@@ -246,21 +269,24 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
         data_set.job_week[v_job.week_id][v_job.type].emplace_back(k_job);
         auto date = v_job.date_time_str;
         if (v_job.type == "M") {
+            data_set.monthly_job_class[v_job.project_id].push_back(k_job);
             data_set.monthly_job_date[date].push_back(k_job);
             data_set.monthly_job.push_back(k_job);
             data_set.job_dict[date][k_job];
-            for (auto& [res_skill,res_label] : v_job.resource_skill_label) {
-                if (res_label == "MP") {
-                    data_set.total_workload += v_job.workload * v_job.resource_skill_map[res_skill];
-                }
+            if (v_job.resource_label == "MP") {
+                data_set.total_workload += v_job.workload * v_job.resource_num;
             }
         }
         else if (v_job.type == "W") {
+            if (v_job.resource_label == "PP") {
+                data_set.job_structure[v_job.monthly_project_id].emplace_back(k_job);
+            }
+
             data_set.weekly_job_date[date].push_back(k_job);
             data_set.weekly_job.push_back(k_job);
             std::string month_id;
             for (auto& [k_job1, v_job1] : jobs) {
-                if (v_job1.project_id == v_job.upper_job && v_job1.date_time_str == date) {
+                if (v_job1.type == "M" && v_job1.project_id == v_job.monthly_project_id) {
                     month_id = v_job1.id;
                     break;
                 }
@@ -268,19 +294,19 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
             if (!month_id.empty()) {
                 data_set.job_dict[date][month_id][k_job];
             }
-            for (auto& [res_skill,res_label] : v_job.resource_skill_label) {
-                if (res_label == "PP") {
-                    data_set.total_workload += v_job.workload * v_job.resource_skill_map[res_skill];
-                }
+            if (v_job.resource_label == "PP") {
+                data_set.total_workload += v_job.workload * v_job.resource_num;
             }
         }
         else if (v_job.type == "D") {
+            if (v_job.resource_label == "SP") {
+                data_set.job_structure[v_job.monthly_project_id].emplace_back(k_job);
+            }
+
             data_set.daily_job_date[date].push_back(k_job);
             data_set.daily_job.push_back(k_job);
-            for (auto& [res_skill,res_label] : v_job.resource_skill_label) {
-                if (res_label == "SP") {
-                    data_set.total_workload += v_job.workload * v_job.resource_skill_map[res_skill];
-                }
+            if (v_job.resource_label == "SP") {
+                data_set.total_workload += v_job.workload * v_job.resource_num;
             }
             total_training_efficiency += v_job.training_efficiency;
         }
@@ -298,10 +324,10 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
         std::string month_project_id;
 
         for (auto& [k_job1, v_job1] : jobs) {
-            if (v_job1.project_id == v_job.upper_job && v_job1.date_time_str == date) {
+            if (v_job1.type == "W" && v_job1.project_id == v_job.weekly_project_id) {
                 week_project_id = v_job1.id;
                 for (auto& [k_job2, v_job2] : jobs) {
-                    if (v_job2.project_id == v_job1.upper_job && v_job2.date_time_str == date) {
+                    if (v_job2.type == "M" && v_job2.project_id == v_job.monthly_project_id) {
                         month_project_id = v_job2.id;
                         break;
                     }
@@ -368,6 +394,7 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     });
 }
 
+
 void PreProcessing::AdvancedPreprocessing::resource_analysis(DataSet& data_set) {
     for (auto& [k_res, v_res] : data_set.resources) {
         // 1. 按照技能标签分类：如果医生具备某标签，则将其加入该标签的医生列表中
@@ -405,54 +432,50 @@ void PreProcessing::AdvancedPreprocessing::resource_analysis(DataSet& data_set) 
     data_set.STR_vec = data_set.resource_skill_structure["Resident_(Standardized_Training)"];
 }
 
+// 使用拆分任务的候选向量和需求人数计算假期占用上界。
 void PreProcessing::AdvancedPreprocessing::holiday_analysis(DataSet& data_set) {
     double total = 0.0;
 
     for (auto& [job_id, job] : data_set.jobs) {
-        for (auto& [skills, pool] : job.resource_pool) {
-            // 该槽位的需求人数
-            auto num_it = job.resource_skill_map.find(skills);
-            if (num_it == job.resource_skill_map.end()) {
-                continue;
-            }
-            int need_num = num_it->second;
-            if (need_num <= 0) {
-                continue;
-            }
+        // 拆分任务直接读取唯一的候选池与需求人数。
+        const auto& pool = job.resource_pool_vec;
+        int need_num = job.resource_num;
+        if (need_num <= 0) {
+            continue;
+        }
 
-            // 计算每个候选医生与该任务时段的假期重叠总时长（小时）
-            std::vector<double> overlaps;
-            overlaps.reserve(pool.size());
-            for (const auto& res_id : pool) {
-                auto res_it = data_set.resources.find(res_id);
-                if (res_it == data_set.resources.end()) {
+        // 计算每个候选医生与该任务时段的假期重叠总时长（小时）
+        std::vector<double> overlaps;
+        overlaps.reserve(pool.size());
+        for (const auto& res_id : pool) {
+            auto res_it = data_set.resources.find(res_id);
+            if (res_it == data_set.resources.end()) {
+                continue;
+            }
+            double res_total_hours = 0.0;
+            for (const auto& h_int : res_it->second.holiday_intervals) {
+                if (h_int.size() < 2) {
                     continue;
                 }
-                double res_total_hours = 0.0;
-                for (const auto& h_int : res_it->second.holiday_intervals) {
-                    if (h_int.size() < 2) {
-                        continue;
-                    }
-                    int ov_begin = std::max(job.begin_time_int, h_int[0]);
-                    int ov_end = std::min(job.end_time_int, h_int[1]);
-                    if (ov_begin < ov_end) {
-                        // 时间戳单位为秒，转换为小时
-                        res_total_hours += static_cast<double>(ov_end - ov_begin) / 3600.0;
-                    }
+                int ov_begin = std::max(job.begin_time_int, h_int[0]);
+                int ov_end = std::min(job.end_time_int, h_int[1]);
+                if (ov_begin < ov_end) {
+                    // 时间戳单位为秒，转换为小时
+                    res_total_hours += static_cast<double>(ov_end - ov_begin) / 3600.0;
                 }
-                overlaps.push_back(res_total_hours);
             }
+            overlaps.push_back(res_total_hours);
+        }
 
-            if (overlaps.empty()) {
-                continue;
-            }
+        if (overlaps.empty()) {
+            continue;
+        }
 
-            // 取前 need_num 个最大值之和，作为该槽位的严格上界
-            std::sort(overlaps.begin(), overlaps.end(), std::greater<double>());
-            int take = std::min(need_num, static_cast<int>(overlaps.size()));
-            for (int i = 0; i < take; ++i) {
-                total += overlaps[i];
-            }
+        // 取前 need_num 个最大值之和，作为该槽位的严格上界
+        std::sort(overlaps.begin(), overlaps.end(), std::greater<double>());
+        int take = std::min(need_num, static_cast<int>(overlaps.size()));
+        for (int i = 0; i < take; ++i) {
+            total += overlaps[i];
         }
     }
 
@@ -461,6 +484,7 @@ void PreProcessing::AdvancedPreprocessing::holiday_analysis(DataSet& data_set) {
         "[Info] Total achievable holiday hours: {:.4f}", total
     ) << std::endl;
 }
+
 
 bool PreProcessing::AdvancedPreprocessing::match_check(const std::vector<std::string>& skills_vec, Resource& res) {
     for (const auto& skills_str : skills_vec) {
@@ -509,12 +533,6 @@ int PreProcessing::CommonUtils::string_to_int(const std::string& str, const std:
 int PreProcessing::CommonUtils::string_to_timestamp(const std::string& str, std::string standard_time) {
     tm tm = {};
     int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
-    // if (str.find("-") != std::string::npos) {
-    //     sscanf(str.c_str(), "%d-%d-%d %d:%d:%d", &year, &month, &day, &hour, &minute, &second);
-    // }
-    // if (str.find("/") != std::string::npos) {
-    //     sscanf(str.c_str(), "%d/%d/%d %d:%d:%d", &year, &month, &day, &hour, &minute, &second);
-    // }
     if (str.find("_") != std::string::npos) {
         sscanf(str.c_str(), "%4d%2d%2d_%2d%2d%2d", &year, &month, &day, &hour, &minute, &second);
     }
@@ -548,9 +566,7 @@ std::vector<std::string> PreProcessing::CommonUtils::get_days_in_interval(const 
 
     // 假设格式为 20260401_080000，前 6 位是年月，后 2 位是天
     std::string year_month = begin_str.substr(0, 6);
-    // int start_day = std::stoi(begin_str.substr(6, 2));
     int start_day = CommonUtils::string_to_int(begin_str.substr(0, 6), "start_day");
-    // int end_day = std::stoi(end_str.substr(6, 2));
     int end_day = CommonUtils::string_to_int(begin_str.substr(6, 2), "end_day");
 
     // 假设时间跨度为同一个月。若存在跨月，则需在此补充跨月处理逻辑

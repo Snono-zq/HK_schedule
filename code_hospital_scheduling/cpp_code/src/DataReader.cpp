@@ -37,11 +37,14 @@ void DataReader::read_config_from_txt() {
                 if (key == "csv_path") {
                     data_set.csv_path = value;
                 }
-                if (key == "csv_name_job") {
-                    data_set.file_name["shift"] = value;
+                if (key == "schedule_path") {
+                    data_set.schedule_path = value;
                 }
-                if (key == "csv_name_res") {
-                    data_set.file_name["physician"] = value;
+                if (key == "example_size") {
+                    data_set.file_name["shift"] = std::format("shift_N{}.csv", std::stoi(value));
+                    data_set.file_name["physician"] = std::format("physician_N{}.csv", std::stoi(value));
+                    data_set.file_name["rules"] = std::format("rules_N{}.csv", std::stoi(value));
+                    data_set.file_name["schedule"] = std::format("N{}_schedule_match_rules_off.csv", std::stoi(value));
                 }
             }
         }
@@ -53,7 +56,12 @@ void DataReader::read_config_from_txt() {
 void DataReader::read_data_from_csv() {
     for (auto& [file_type,file_name]: data_set.file_name) {
         std::vector<std::map<std::string, std::string>> table;
-        std::string file_location = data_set.csv_path + file_name;
+        std::string file_location;
+        if (file_type == "schedule") {
+            file_location = data_set.schedule_path + file_name;
+        }else {
+            file_location = data_set.csv_path + file_name;
+        }
         std::ifstream file(file_location);
         if (!file.is_open()) {
             std::cout << "[Error] Failed to open file: " << file_name << std::endl;

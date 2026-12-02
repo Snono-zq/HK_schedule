@@ -23,6 +23,7 @@ public:
         int duration = 0;
         int min_res_pool_size = 999; // 最小最大的资源池数量
         int max_res_pool_size = 0;
+        int resource_num = 1; // 所需的资源数量，适用于拆分后任务
 
         double skill_scarcity = 0.0; // 所需要技能的稀缺程度 = 需满足的标签种类数 - 满足的资源数/100
         double workload = 0.0; // 班次的负荷
@@ -30,7 +31,8 @@ public:
 
         std::string id; // 唯一字符串索引
         std::string label; // 任务拆分后会得到的标签
-        std::string project_id;
+        std::string label_type; // real 为实任务，virtual 为虚任务，适用于拆分任务。
+        std::string project_id; // 拆分前的同层任务编号。
         std::string monthly_project_id;
         std::string weekly_project_id;
         std::string type; // 月排班和周排班标识符（M/W）
@@ -40,10 +42,14 @@ public:
         std::string date_time_str; // 班次所属的日期
         std::string upper_job; // 上层班次
         std::string week_id; // 属于第几周; // 上层班次
+        std::string resource_label; // 所需要的技能标签，适用于拆分后任务
+
+        std::vector<std::string> resource_skill; // 所需要的技能类型，适用于拆分后任务
+        std::vector<std::string> resource_pool_vec; // 所需要的技能类型，适用于拆分后任务
 
         std::map<std::vector<std::string>, int> resource_skill_map = {}; // 所需要的技能类型
         std::map<std::vector<std::string>, std::string> resource_skill_label = {}; // 所需要的技能标签
-        map_double_vec resource_pool = {}; // 待选资源池
+        map_duo_vec resource_pool = {}; // 待选资源池
     };
 
     // 资源类
@@ -52,7 +58,7 @@ public:
         int index = 0; // 唯一数字索引
         std::string id; // 唯一字符串索引
 
-        int scarcity = 0; // 资源拥有的最稀有的标签，其在所有资源中出现的次数，代表稀缺程度
+        int scarcity = 0; // 资源拥有的最稀有的标签，其在所有资源中出现的次数，代表稀缺程度，数字越小越稀有
 
         std::vector<std::string> identity = {};
         std::vector<std::string> role = {};
@@ -112,11 +118,13 @@ public:
         std::vector<std::string> daily_job_sorted_by_scarcity = {};
 
         map_vec monthly_job_date; // 按照日期分类后的任务id
+        map_vec monthly_job_class; // 按照未拆分的所属组别分类
         map_vec weekly_job_date;
         map_vec daily_job_date;
 
-        triple_map_vec job_dict; // 全任务的结构
-        double_map_vec job_week; // 按照周分类后的任务id
+        tri_map_vec job_dict; // 全任务的结构
+        map_vec job_structure; // 以月班次组id为索引，记录所有的下属实班次
+        duo_map_vec job_week; // 按照周分类后的任务id
 
         // 资源类
         std::vector<std::string> STR_vec = {}; // 规培生名单
@@ -137,7 +145,10 @@ public:
     // 任务预处理函数
     class JobPreprocessing {
     public:
+        // 拆分任务预处理。
         static void job_preprocessing(DataReader& reader, DataSet& data_set);
+        // 未拆分任务预处理。
+        static void job_preprocessing_mp(DataReader& reader, DataSet& data_set);
     };
 
     // 资源预处理函数
@@ -173,7 +184,7 @@ public:
         static std::vector<std::string> string_split(const std::string& str, char split);
         static int string_to_int(const std::string& str, const std::string& column_name);
         // 将任意时间字符串转换为整数，如果给了基准时间则转换为相对于基准时间的整数
-        static int string_to_timestamp(const std::string& str, std::string standard_time = "2026-04-01 08:00:00");
+        static int string_to_timestamp(const std::string& str, std::string standard_time = "20260401_080000");
         // 给定开始结束时间的字符串，识别出这段时间内的所有date
         static std::vector<std::string> get_days_in_interval(const std::string& begin_str, const std::string& end_str);
     };

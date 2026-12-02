@@ -50,7 +50,7 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from matplotlib.patches import Patch
 
-RESULT_DIR = Path(__file__).resolve().parent / "result_f"
+RESULT_DIR = Path(__file__).resolve().parent / "result"
 
 
 # 数据解析、规则处理、目标计算和结果输出在本文件内维护。
@@ -95,18 +95,23 @@ def _resolve_doctors_in_dim(doctors, tag, dim):
 
 
 def compute_max_achievable_holiday(doctors, shifts, shift_req_matches):
+    # 与 C++ 一致，分母覆盖全部需求项，仅按静态技能匹配，不筛选时间窗。
     total = 0.0
     for s_id, s in shifts.items():
-        for idx, (_, demand) in enumerate(s['reqs']):
-            cands = shift_req_matches.get((s_id, idx), [])
-            max_ov = 0.0
-            for d_id in cands:
+        for req_str, demand in s['reqs']:
+            if demand <= 0:
+                continue
+            overlaps = []
+            for d_id, doc in doctors.items():
+                if not check_match(doc, req_str):
+                    continue
                 overlap = sum(
                     get_overlap_hours(s['begin_time'], s['end_time'], h_start, h_end)
-                    for h_start, h_end in doctors[d_id]['holiday_intervals']
+                    for h_start, h_end in doc['holiday_intervals']
                 )
-                max_ov = max(max_ov, overlap)
-            total += demand * max_ov
+                overlaps.append(overlap)
+            overlaps.sort(reverse=True)
+            total += sum(overlaps[:demand])
     return total
 
 
@@ -204,11 +209,13 @@ def build_objective_load(m, doctors, shifts, X, config):
 
 
 def build_objective_holiday(doctors, shifts, shift_req_matches, X, config):
+    # 分子仅统计实职责 M-MP、W-PP、D-SP 的假期占用。
     holiday_occ = gp.quicksum(
         X[(d_id, s_id, idx)] * get_overlap_hours(
             shifts[s_id]['begin_time'], shifts[s_id]['end_time'], h_start, h_end
         )
         for (d_id, s_id, idx) in X
+        if is_primary_role(shifts[s_id], idx)
         for h_start, h_end in doctors[d_id]['holiday_intervals']
     )
     D_holiday = compute_max_achievable_holiday(doctors, shifts, shift_req_matches)
@@ -1424,23 +1431,22 @@ def save_all_results(m, X, shifts, doctors, config, case_name):
 
     applied = m._special_constraints_applied
     suffix = special_constraints_suffix(applied)
-    result_name = f"{case_name}_{suffix}"
 
     # 1. schedule_match
     df_match = generate_schedule_match(m, X, shifts, doctors)
-    match_path = os.path.join(out_dir, f"schedule_match_{result_name}.csv")
+    match_path = os.path.join(out_dir, f"{case_name}_schedule_match_{suffix}.csv")
     df_match.to_csv(match_path, index=False, encoding="utf-8-sig")
 
     # 2. schedule_data
     df_data = generate_schedule_data(df_match)
     if not df_data.empty:
-        data_path = os.path.join(out_dir, f"schedule_data_{result_name}.csv")
+        data_path = os.path.join(out_dir, f"{case_name}_schedule_data_{suffix}.csv")
         df_data.to_csv(data_path, index=False, encoding="utf-8-sig")
 
     # 3. schedule_shift
     df_shift = generate_schedule_shift(df_match, shifts)
     if not df_shift.empty:
-        shift_path = os.path.join(out_dir, f"schedule_shift_{result_name}.csv")
+        shift_path = os.path.join(out_dir, f"{case_name}_schedule_shift_{suffix}.csv")
         df_shift.to_csv(shift_path, index=False, encoding="utf-8-sig")
 
     # 4. summary
@@ -1466,9 +1472,17 @@ def save_all_results(m, X, shifts, doctors, config, case_name):
     summary_path = config.get("summary_csv")
     if summary_path:
         stem, extension = os.path.splitext(summary_path)
+        # 自定义汇总文件名中的规模标签同样前置，目录保持不变。
+        parent, filename = os.path.split(stem)
+        parts = filename.split("_")
+        for index, part in enumerate(parts):
+            if part.startswith("N") and part[1:].isdigit():
+                parts.insert(0, parts.pop(index))
+                break
+        stem = os.path.join(parent, "_".join(parts))
         summary_path = f"{stem}_{suffix}{extension}"
     else:
-        summary_path = os.path.join(out_dir, f"schedule_summary_{result_name}.csv")
+        summary_path = os.path.join(out_dir, f"{case_name}_schedule_summary_{suffix}.csv")
     df_summary.to_csv(summary_path, index=False, encoding="utf-8-sig")
 
     return df_summary
@@ -1676,7 +1690,7 @@ def plot_schedule_gantt(data_size, *, result_dir=None, enable_special_constraint
         name = f'N{int(number)}'
     directory = Path(result_dir) if result_dir is not None else RESULT_DIR
     suffix = special_constraints_suffix(enable_special_constraints)
-    source = directory / f'schedule_match_{name}_{suffix}.csv'
+    source = directory / f'{name}_schedule_match_{suffix}.csv'
     if not source.is_file():
         raise FileNotFoundError(f'未找到排程结果 {source}，请先求解或指定 result_dir')
     rows = pd.read_csv(source, dtype=str, keep_default_na=False, encoding='utf-8-sig')
@@ -1749,7 +1763,7 @@ def plot_schedule_gantt(data_size, *, result_dir=None, enable_special_constraint
         # 与 CSV 使用相同规模、规则后缀。保存后释放画布，批量绘图不积累内存。
         target_dir = Path(output_dir) if output_dir is not None else directory
         target_dir.mkdir(parents=True, exist_ok=True)
-        target = target_dir / f'schedule_gantt_{name}_{suffix}.png'
+        target = target_dir / f'{name}_schedule_gantt_{suffix}.png'
         fig.savefig(target, dpi=180, bbox_inches='tight')
         if show:
             plt.show()
@@ -1759,24 +1773,23 @@ def plot_schedule_gantt(data_size, *, result_dir=None, enable_special_constraint
     return target
 
 
-def main():
+def main(cases):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", nargs="*")
     parser.add_argument("--no-rules", action="store_true")
-    parser.add_argument("--time-limit", type=float, default=100)
+    parser.add_argument("--time-limit", type=float, default=1000)
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     config = {
         "input_dir": root.parent / "python_code" / "example_data",
         "output_dir": RESULT_DIR,
         "time_limit": args.time_limit,
-        "mip_gap": 0.5,
+        "mip_gap": 0.9,
         "w_month": 0.8,
         "w_holiday": 0.1,
         "w_training": 0.1,
     }
     # 默认执行正式目录中本轮已更新的规模，其他规模须先重新生成输入。
-    cases = args.cases or ["N50", "N100"]
     enable_special_constraints = False
     # enable_special_constraints = True
     summaries = []
@@ -1798,9 +1811,9 @@ def main():
 
 
 if __name__ == "__main__":
-    summaries = main()
+    summaries = main(["N500"])
     # 绘图与 main() 调用同级，仅绘制本次取得可行解的批次。
-    plot_schedule_gantt(50)
+    # plot_schedule_gantt(50)
     # 单独绘图可直接调用 plot_schedule_gantt(50)，无需重新求解。
     # for case in summaries.to_dict('records'):
     #     if case['assigned_count'] > 0:

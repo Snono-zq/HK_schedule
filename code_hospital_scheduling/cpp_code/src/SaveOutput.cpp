@@ -78,8 +78,7 @@ void SaveOutput::algorithm_performance(BranchBound& bb) {
     std::cout << "Total Time:             " << solution.total_time_seconds << " s\n";
     std::cout << "Search Tree Nodes:      " << solution.total_nodes << "\n";
     std::cout << "Pruned by Bound:        " << solution.pruned_by_bound << "\n";
-    std::cout << std::format("Pruned by Infeasibility:{}({},{})", solution.pruned_by_infeasibility, solution.pruned_by_infeasibility_week,
-                             solution.pruned_by_infeasibility_day) << "\n";
+    std::cout << std::format("Pruned by Infeasibility:{}", solution.pruned_by_infeasibility) << "\n";
     std::cout << "Feasible Solutions:     " << solution.solution_count << "\n";
     std::cout << "Solution Updates:       " << solution.solution_update_time << "\n";
 
@@ -98,7 +97,6 @@ void SaveOutput::algorithm_performance(BranchBound& bb) {
     std::cout << ")" << std::endl;
 
     std::cout << std::format("Optimality Gap:         {:.2f}%", solution.optimality_gap_percent) << "\n";
-    std::cout << "Benders Cuts Generated: " << solution.benders_cuts_generated << "\n";
     std::cout << "Subproblem Calls:       " << solution.benders_subproblem_calls << "\n";
     std::cout << "========================================\n";
 }
@@ -165,11 +163,8 @@ void SaveOutput::save_algorithm_performance_csv(const BranchBound& bb) {
         {"total_nodes", to_str(solution.total_nodes)},
         {"pruned_by_bound", to_str(solution.pruned_by_bound)},
         {"pruned_by_infeasibility", to_str(solution.pruned_by_infeasibility)},
-        {"pruned_by_infeasibility_week", to_str(solution.pruned_by_infeasibility_week)},
-        {"pruned_by_infeasibility_day", to_str(solution.pruned_by_infeasibility_day)},
         {"feasible_solutions", to_str(solution.solution_count)},
         {"solution_updates", to_str(solution.solution_update_time)},
-        {"benders_cuts_generated", to_str(solution.benders_cuts_generated)},
         {"benders_subproblem_calls", to_str(solution.benders_subproblem_calls)},
     };
 

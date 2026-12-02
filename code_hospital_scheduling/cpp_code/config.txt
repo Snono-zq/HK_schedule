@@ -1,26 +1,24 @@
 // file path and name
 csv_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/python_code/example_data/
-csv_name_job=shift_N200.csv
-csv_name_res=physician_N200.csv
+schedule_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/solver_code/result/
+example_size=100
+
+// schedule mode
+guide_on=0
 
 // helper functions related
 print_on_branch_info=0
 
-// sample size related
-max_job_num=24 // 20 50 100 200 500 1000（30s） 2000（80s）
-max_resource_num=200
-
 // time related
-searching_time=5
-max_searching_time=100
+searching_time=1
+max_searching_time=10
 random_seed=1
 
-// strategies related (DR and cuts)
+// strategies related (DR)
 domain_reduction_1_on=1
 branch_maximum=20
 domain_reduction_2_on=1
 domain_reduction_3_on=1
-lbbd_cut_on=0
 
 // weights of objective
 weight_obj_workload=0.8

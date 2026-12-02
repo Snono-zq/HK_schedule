@@ -20,10 +20,14 @@
 #include <random>
 #include <functional>
 
+
+using duo_vec = std::vector<std::vector<std::string>>;
+
+
 using cmap = std::map<std::string, std::vector<std::map<std::string, std::string>>>;
 using map_vec = std::map<std::string, std::vector<std::string>>;
-using double_map_vec = std::map<std::string, std::map<std::string, std::vector<std::string>>>;
-using triple_map_vec = std::map<std::string, std::map<std::string, std::map<std::string, std::vector<std::string>>>>;
-using map_double_vec = std::map<std::vector<std::string>, std::vector<std::string>>;
+using duo_map_vec = std::map<std::string, std::map<std::string, std::vector<std::string>>>;
+using tri_map_vec = std::map<std::string, std::map<std::string, std::map<std::string, std::vector<std::string>>>>;
+using map_duo_vec = std::map<std::vector<std::string>, std::vector<std::string>>;
 
 #endif //TOOLS_H

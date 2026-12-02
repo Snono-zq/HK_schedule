@@ -13,9 +13,12 @@ public:
     public:
         std::string parameter_path = "../config.txt";
         std::string csv_path = "../input/";
+        std::string schedule_path = "../input/";
         std::map<std::string, std::string> file_name = {
             {"shift", ""},
             {"physician", ""},
+            {"rules", ""},
+            {"schedule", ""},
         };
         std::map<std::string, std::string> global_parameter_dict;
         cmap csv_files_dict;
