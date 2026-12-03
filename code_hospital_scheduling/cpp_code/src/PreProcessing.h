@@ -99,11 +99,17 @@ public:
         double total_workload = 0.0; // 本次任务的总负荷
         double total_achievable_holiday_hours = 0.0; // 理论最大可占用假期时长（小时）
 
-        // 月度任务单独排序
-        std::vector<std::string> monthly_job_comprehensive_ranking; // 综合评价的任务执行序列
-        std::vector<std::string> monthly_job_sorted_by_pool; // 按照资源池大小排序
+        // 任务类
+        // 全部任务
+        tri_map_vec job_dict; // 全任务的结构
+        map_vec job_structure; // 以月班次组id为索引，记录所有的下属实班次
+        duo_map_vec job_week; // 按照周分类后的任务id
+        std::vector<std::string> real_job = {};
 
-        std::vector<std::string> daily_job_sorted_by_training; // 按照规培的效果排序
+        // 月度任务单独排序
+        std::vector<std::string> monthly_job_comprehensive_ranking = {}; // 综合评价的任务执行序列
+        std::vector<std::string> monthly_job_sorted_by_pool = {}; // 按照资源池大小排序
+        std::vector<std::string> daily_job_sorted_by_training = {}; // 按照规培的效果排序
 
         std::vector<std::string> monthly_job = {}; // 任务集合
         std::vector<std::string> weekly_job = {};
@@ -121,10 +127,6 @@ public:
         map_vec monthly_job_class; // 按照未拆分的所属组别分类
         map_vec weekly_job_date;
         map_vec daily_job_date;
-
-        tri_map_vec job_dict; // 全任务的结构
-        map_vec job_structure; // 以月班次组id为索引，记录所有的下属实班次
-        duo_map_vec job_week; // 按照周分类后的任务id
 
         // 资源类
         std::vector<std::string> STR_vec = {}; // 规培生名单

@@ -1,7 +1,7 @@
 // file path and name
 csv_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/python_code/example_data/
 schedule_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/solver_code/result/
-example_size=100
+example_size=200
 
 // schedule mode
 guide_on=0
@@ -24,3 +24,10 @@ domain_reduction_3_on=1
 weight_obj_workload=0.8
 weight_obj_training=0.1
 weight_obj_holiday=0.1
+
+// initial schedule master switch: 0 disabled, 1 enabled
+initial_on=0
+
+// initial schedule branching: 0 off, 1 preferred branches, 2 fixed monthly groups
+initial_schedule_mode=0
+initial_fixed_ratio=0.5

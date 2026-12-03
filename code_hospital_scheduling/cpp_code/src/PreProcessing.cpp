@@ -266,6 +266,9 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     double total_training_efficiency = 0.0;
     // 第一遍：按类型和日期归类，并构建 job_dict 的月、周层级
     for (auto& [k_job, v_job] : jobs) {
+        if (v_job.label_type == "real") {
+            data_set.real_job.emplace_back(k_job);
+        }
         data_set.job_week[v_job.week_id][v_job.type].emplace_back(k_job);
         auto date = v_job.date_time_str;
         if (v_job.type == "M") {
@@ -357,11 +360,18 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     // 按照综合指标排序
     data_set.monthly_job_comprehensive_ranking = data_set.monthly_job;
     std::ranges::sort(data_set.monthly_job_comprehensive_ranking, [&](const std::string& a, const std::string& b) {
-        // 1. 开始date升序
+        // 1. 先排所有实班次
+        if (jobs[a].label_type != jobs[b].label_type) {
+            if (jobs[a].label_type == "real") {
+                return true;
+            }
+            return false;
+        }
+        // 2. 开始date升序
         if (jobs[a].date_time_str != jobs[b].date_time_str) {
             return jobs[a].date_time_str < jobs[b].date_time_str;
         }
-        // 2. 技能稀缺度降序（越稀缺越先排）
+        // 3. 技能稀缺度降序（越稀缺越先排）
         if (jobs[a].skill_scarcity != jobs[b].skill_scarcity) {
             return jobs[a].skill_scarcity > jobs[b].skill_scarcity;
         }
