@@ -54,9 +54,13 @@ void SaveOutput::monthly_schedule_output(BranchBound& bb, PreProcessing& process
                 if (it != date_map.end()) {
                     // 多个班次用 ';' 连接
                     const auto& shifts = it->second;
-                    for (size_t i = 0; i < shifts.size(); ++i) {
-                        if (i > 0) out << ";";
-                        out << shifts[i];
+                    bool first = true;
+                    for (const auto& shift : shifts) {
+                        if (!first) {
+                            out << ";";
+                        }
+                        out << shift;
+                        first = false;
                     }
                 }
             }
@@ -122,9 +126,13 @@ void SaveOutput::save_algorithm_performance_csv(const BranchBound& bb) {
     // 辅助：把 vector<double> 序列化为 "a;b;c"
     auto join_doubles = [](const std::vector<double>& v) {
         std::ostringstream oss;
-        for (size_t i = 0; i < v.size(); ++i) {
-            if (i > 0) oss << ';';
-            oss << std::fixed << std::setprecision(4) << v[i];
+        bool first = true;
+        for (const auto value : v) {
+            if (!first) {
+                oss << ';';
+            }
+            oss << std::fixed << std::setprecision(4) << value;
+            first = false;
         }
         return oss.str();
     };

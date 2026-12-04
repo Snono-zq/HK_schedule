@@ -45,11 +45,10 @@ public:
         std::string resource_label; // 所需要的技能标签，适用于拆分后任务
 
         std::vector<std::string> resource_skill; // 所需要的技能类型，适用于拆分后任务
-        std::vector<std::string> resource_pool_vec; // 所需要的技能类型，适用于拆分后任务
+        std::vector<std::string> resource_pool_vec; // 静态资源池
+        std::vector<std::string> job_class; // 拆分后的全部任务id合集
 
-        std::map<std::vector<std::string>, int> resource_skill_map = {}; // 所需要的技能类型
-        std::map<std::vector<std::string>, std::string> resource_skill_label = {}; // 所需要的技能标签
-        map_duo_vec resource_pool = {}; // 待选资源池
+        duo_vec resource_info_vec = {}; // 所需要的技能类型，未拆分前的信息
     };
 
     // 资源类
@@ -78,7 +77,8 @@ public:
     public:
         // 原始的一级信息，以及参数
         std::map<std::string, Project> projects;
-        std::map<std::string, Job> jobs;
+        std::map<std::string, Job> original_jobs; // 未拆分的多技能任务
+        std::map<std::string, Job> jobs; // 拆分后的单技能任务
         std::map<std::string, Resource> resources;
 
         std::vector<std::string> scheduling_horizon = {
@@ -149,20 +149,12 @@ public:
     public:
         // 拆分任务预处理。
         static void job_preprocessing(DataReader& reader, DataSet& data_set);
-        // 未拆分任务预处理。
-        static void job_preprocessing_mp(DataReader& reader, DataSet& data_set);
     };
 
     // 资源预处理函数
     class ResourcePreprocessing {
     public:
         static void resource_preprocessing(DataReader& reader, DataSet& data_set);
-    };
-
-    // 项目预处理函数
-    class ProjectPreprocessing {
-    public:
-        static void project_preprocessing(DataReader& reader, DataSet& data_set);
     };
 
     // 高级预处理函数，得出二级信息

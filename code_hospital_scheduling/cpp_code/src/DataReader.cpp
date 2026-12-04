@@ -87,21 +87,14 @@ void DataReader::read_data_from_csv() {
             std::map<std::string, std::string> row;
             std::stringstream ss(line);
             std::string cell;
-            size_t i = 0;
-            while (std::getline(ss, cell, ',') && i < headers.size()) {
-                if (!cell.empty()) {
-                    row[headers[i]] = cell;
+            for (const auto& header : headers) {
+                if (std::getline(ss, cell, ',')) {
+                    row[header] = cell;
                 }
                 else {
-                    row[headers[i]] = "";
+                    // 缺少尾部列时沿用原有空字符串补齐规则。
+                    row[header] = "";
                 }
-                i++;
-            }
-
-            // 2. 防御性兜底：如果该行列数少于表头，补齐空字符串，应对最后的列为空导致少读
-            while (i < headers.size()) {
-                row[headers[i]] = "";
-                i++;
             }
 
             table.push_back(row);

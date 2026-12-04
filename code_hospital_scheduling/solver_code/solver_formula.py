@@ -203,7 +203,7 @@ def build_objective_load(m, doctors, shifts, X, config):
     # The epigraph is tight at an optimum with positive fairness weight.
     scaled_load = m.addVar(lb=1, ub=len(doctors), name="ScaledSquaredLoad")
     jain = m.addVar(lb=1 / len(doctors), ub=1, name="JainIndex")
-    m.addQConstr(len(doctors) * sum_sq_load / W**2 <= scaled_load)
+    m.addQConstr(len(doctors) * sum_sq_load / W ** 2 <= scaled_load)
     m.addGenConstrPow(scaled_load, jain, -1, options="FuncNonlinear=1")
     return config['w_month'] * (1 - jain), W
 
@@ -1157,7 +1157,6 @@ def build_standard_constraints(m, doctors, shifts, shift_req_matches, X):
                     name=f"NoDupDoctor_{s_id}_{d_id}"
                 )
 
-
     ancestors = add_hierarchical_pool_constraints(m, shifts, X)
 
     # 约束 3：时间窗独占
@@ -1461,30 +1460,33 @@ def save_all_results(m, X, shifts, doctors, config, case_name):
         "case": case_name,
         "special_constraints_enabled": m._special_constraints_enabled,
         "special_constraints_applied": applied,
+        "time_limit": m.Params.TimeLimit,
+        "mip_gap_target": m.Params.MIPGap,
+        "seed": m.Params.Seed,
+        "threads": m.Params.Threads,
         "shift_rows": len(shifts),
         "status": status_str,
         "objective": objective,
+        "objective_bound": m.ObjBound,
+        "mip_gap": m.MIPGap if m.SolCount > 0 else None,
         "solver_runtime_seconds": m.Runtime,
         "assigned_count": len(df_match),
     }
+    # 使用与负荷目标相同的实职责口径，保留无任务医生的零负荷。
+    if m.SolCount > 0:
+        loads = {i: 0.0 for i in doctors}
+        for (i, j, r), variable in X.items():
+            if is_primary_role(shifts[j], r):
+                loads[i] += variable.X * shifts[j]["workload"]
+        sum_load = sum(loads.values())
+        sum_squares = sum(value ** 2 for value in loads.values())
+        summary["total_actual_workload"] = sum_load
+        summary["jain_index"] = (
+            sum_load ** 2 / (len(doctors) * sum_squares) if sum_squares else 1.0
+        )
+        summary["load_min"] = min(loads.values())
+        summary["load_max"] = max(loads.values())
     df_summary = pd.DataFrame([summary])
-
-    summary_path = config.get("summary_csv")
-    if summary_path:
-        stem, extension = os.path.splitext(summary_path)
-        # 自定义汇总文件名中的规模标签同样前置，目录保持不变。
-        parent, filename = os.path.split(stem)
-        parts = filename.split("_")
-        for index, part in enumerate(parts):
-            if part.startswith("N") and part[1:].isdigit():
-                parts.insert(0, parts.pop(index))
-                break
-        stem = os.path.join(parent, "_".join(parts))
-        summary_path = f"{stem}_{suffix}{extension}"
-    else:
-        summary_path = os.path.join(out_dir, f"{case_name}_schedule_summary_{suffix}.csv")
-    df_summary.to_csv(summary_path, index=False, encoding="utf-8-sig")
-
     return df_summary
 
 
@@ -1494,6 +1496,8 @@ def build_formula_model(doctors, shifts, matches, rules, config, *,
     model = gp.Model("HD_PSP_Formula")
     model.Params.TimeLimit = config["time_limit"]
     model.Params.MIPGap = config["mip_gap"]
+    model.Params.Seed = config.get("seed", 0)
+    model.Params.Threads = config.get("threads", 0)
     model.Params.OutputFlag = int(config.get("gurobi_verbose", False))
     by_layer = {layer: [] for layer in ("M", "W", "D")}
     for shift_id, shift in shifts.items():
@@ -1509,7 +1513,7 @@ def build_formula_model(doctors, shifts, matches, rules, config, *,
         j: [
             r for r in range(len(shift["reqs"]))
             if is_primary_role(shift, r)
-            or (shift["type"] == "M" and shift["project_id"].endswith("_A"))
+               or (shift["type"] == "M" and shift["project_id"].endswith("_A"))
         ]
         for j, shift in shifts.items()
     }
@@ -1553,9 +1557,24 @@ def build_formula_model(doctors, shifts, matches, rules, config, *,
     # \label{日医生必须在周班次中指派}: z <= y at the actual weekly parent.
     # The shared inheritance builder validates parent types, timestamps and
     # ancestor consistency. Each aggregate participation variable is one term.
-    add_hierarchical_pool_constraints(
+    ancestors = add_hierarchical_pool_constraints(
         model, shifts, {(i, j, 0): var for (i, j), var in layer_assignment.items()}
     )
+
+    # 虚班次入池必须落实为至少一项后代实职责，不限制下层角色。
+    # 月层可由周层或日层实职责兑现，周层由日层实职责兑现。
+    # 无后代实职责时右侧为零，禁止通过空人员池满足人数需求。
+    actual_descendants = defaultdict(list)
+    for (i, j, r), variable in X.items():
+        if r in occupied_slots[j]:
+            for parent_id in ancestors.get(j, ()):
+                actual_descendants[i, parent_id].append(variable)
+    for (i, j, r), variable in X.items():
+        if shifts[j]["type"] in ("M", "W") and r not in occupied_slots[j]:
+            model.addConstr(
+                variable <= gp.quicksum(actual_descendants[i, j]),
+                name=f"PoolUsage_{i}_{j}_{r}",
+            )
 
     # \label{判断两个任务是否分配给了同一个医生}: both inequalities define p.
     # \label{医生作业时间的独占性}: overlapping occupied slots cannot share a doctor.
@@ -1575,8 +1594,8 @@ def build_formula_model(doctors, shifts, matches, rules, config, *,
             model.addConstr(left + right <= 1 + both)
             if overlap and occupied_slots[j] and occupied_slots[k]:
                 all_slots_occupy = (
-                    len(occupied_slots[j]) == len(first["reqs"])
-                    and len(occupied_slots[k]) == len(second["reqs"])
+                        len(occupied_slots[j]) == len(first["reqs"])
+                        and len(occupied_slots[k]) == len(second["reqs"])
                 )
                 if all_slots_occupy:
                     model.addConstr(both == 0, name=f"TimeExcl_{i}_{j}_{k}")
@@ -1650,7 +1669,7 @@ def run_single_case(name, base_config, *, enable_special_constraints=True):
 
     config = {
         **base_config,
-        "output_dir": RESULT_DIR,
+        "output_dir": base_config.get("output_dir", RESULT_DIR),
         "physician_file": input_dir / f"physician{suffix}.csv",
         "shift_file": input_dir / f"shift{suffix}.csv",
         "rules_file": input_dir / f"rules{suffix}.csv",
@@ -1755,15 +1774,13 @@ def plot_schedule_gantt(data_size, *, result_dir=None, enable_special_constraint
             ax.axhline(y + .5, color='#EEF1F4', linewidth=.5, zorder=0)
         ax.legend(handles=[Patch(facecolor=colors[level], edgecolor='#50677D', label=label)
                            for level, label in [('M', 'Monthly'), ('W', 'Weekly'), ('D', 'Daily')]]
-                  + [Patch(facecolor='white', edgecolor='#50677D', hatch='///',
-                           label='Pool membership (non-occupying)')],
+                          + [Patch(facecolor='white', edgecolor='#50677D', hatch='///',
+                                   label='Pool membership (non-occupying)')],
                   loc='lower left', bbox_to_anchor=(0, 1.02), ncol=4, frameon=False)
         fig.tight_layout()
 
         # 与 CSV 使用相同规模、规则后缀。保存后释放画布，批量绘图不积累内存。
-        target_dir = Path(output_dir) if output_dir is not None else directory
-        target_dir.mkdir(parents=True, exist_ok=True)
-        target = target_dir / f'{name}_schedule_gantt_{suffix}.png'
+        target = f"./pic/{name}_schedule_gantt_{suffix}.png"
         fig.savefig(target, dpi=180, bbox_inches='tight')
         if show:
             plt.show()
@@ -1773,18 +1790,24 @@ def plot_schedule_gantt(data_size, *, result_dir=None, enable_special_constraint
     return target
 
 
-def main(cases):
+def main(cases=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", nargs="*")
     parser.add_argument("--no-rules", action="store_true")
-    parser.add_argument("--time-limit", type=float, default=1000)
+    parser.add_argument("--time-limit", type=float, default=1800)
+    parser.add_argument("--mip-gap", type=float, default=0.9)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--threads", type=int, default=0)
+    parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     config = {
         "input_dir": root.parent / "python_code" / "example_data",
         "output_dir": RESULT_DIR,
         "time_limit": args.time_limit,
-        "mip_gap": 0.9,
+        "mip_gap": args.mip_gap,
+        "seed": args.seed,
+        "threads": args.threads,
         "w_month": 0.8,
         "w_holiday": 0.1,
         "w_training": 0.1,
@@ -1793,10 +1816,10 @@ def main(cases):
     enable_special_constraints = False
     # enable_special_constraints = True
     summaries = []
-    for name in cases:
+    for name in args.cases or cases or ["N100"]:
         print(f"\n=== 运行算例: {name} ===")
         summary = run_single_case(
-            name, config, enable_special_constraints=enable_special_constraints
+            name, config, enable_special_constraints=enable_special_constraints,
         )
         summaries.append(summary)
     all_cases = pd.concat(summaries, ignore_index=True)
@@ -1811,10 +1834,10 @@ def main(cases):
 
 
 if __name__ == "__main__":
-    summaries = main(["N500"])
-    # 绘图与 main() 调用同级，仅绘制本次取得可行解的批次。
-    # plot_schedule_gantt(50)
-    # 单独绘图可直接调用 plot_schedule_gantt(50)，无需重新求解。
+    # main(["N50","N100","N200","N500"])
+    main(["N500"])
+    # 单独绘图
+    # plot_schedule_gantt(100)
     # for case in summaries.to_dict('records'):
     #     if case['assigned_count'] > 0:
     #         plot_schedule_gantt(

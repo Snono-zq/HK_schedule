@@ -5,13 +5,14 @@ example_size=200
 
 // schedule mode
 guide_on=0
+initial_on=0
 
 // helper functions related
 print_on_branch_info=0
 
 // time related
 searching_time=1
-max_searching_time=10
+max_searching_time=20
 random_seed=1
 
 // strategies related (DR)
@@ -24,10 +25,3 @@ domain_reduction_3_on=1
 weight_obj_workload=0.8
 weight_obj_training=0.1
 weight_obj_holiday=0.1
-
-// initial schedule master switch: 0 disabled, 1 enabled
-initial_on=0
-
-// initial schedule branching: 0 off, 1 preferred branches, 2 fixed monthly groups
-initial_schedule_mode=0
-initial_fixed_ratio=0.5

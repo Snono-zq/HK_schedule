@@ -40,6 +40,7 @@ public:
 
         static Control initialization(PreProcessing& processing, DataReader& reader);
     };
+
     class JobDecision {
     public:
         int index = 0;
@@ -47,9 +48,7 @@ public:
 
         int status = 0; // 0:未指派，1:已指派实际资源，2:指派虚拟资源
         std::vector<std::string> assigned_res_vec = {};
-        int sequence_id = -1;
-
-        map_duo_vec dynamic_resource_pool = {};
+        std::vector<std::string> dynamic_resource_vec = {}; // 从静态池初始化，保存当前节点筛选后的候选医生。
     };
 
     class ProjectDecision {
@@ -164,64 +163,10 @@ public:
         SubConflict last_subproblem_conflict; // 最近一次已证明不可行的入口冲突，不包含超时结果。
         SubConflict last_subproblem_blocker; // 最近一次局部失败的候选排除证据，不能视为整周不可行。
 
-        static Solution initialization(DataReader& reader, SingleNode& current_node);
+        static Solution initialization(SingleNode& root_node, SingleNode& feasible_node);
         static void get_final_solution(Solution& original_solution, Solution& final_solution, Control& ctrl);
     };
 
-    // 底向上构建完整初始解，结果仅用于提供上界，不覆盖主 DFS 根节点。
-    class InitialSchedule {
-    public:
-        // 构建实班次并补全虚班次，指引验证成功后保存完整初始解。
-        void main_initial_schedule(const SingleNode& root_node, PreProcessing& processing, Control& ctrl);
-        // 将通过指引验证的完整初始解写入解记录和全局上界。
-        void solution_update(Solution& solution, const Control& ctrl) const;
-        // 读取初始解分支控制参数，缺省关闭分支引导。
-        static void configure(Control& ctrl, DataReader& reader);
-        // 排序和筛选之后恢复初始解分支，模式 2 对固定任务仅保留该分支。
-        static void branch_adjust(const SingleNode& node, std::vector<SingleBranch>& branches,
-                                  const std::string& task, PreProcessing& processing, Control& ctrl);
-        // 为模式 2 固定组内的周虚职责，子 DFS 不得重新匹配这些指派。
-        static void subproblem_prepare(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 虚任务跳过医生时间窗校验，实任务继续使用原校验。
-        static bool resource_time_check(JobDecision& job, ResourceDecision& res, PreProcessing& processing, const Control& ctrl);
-
-    private:
-        bool solution_found = false;
-        SingleNode initial_node;
-        // 用当前生成的完整初始解作为指引重放主子 DFS，成功后采用重放节点。
-        static bool guide_validation(const SingleNode& root, SingleNode& candidate, PreProcessing& processing, Control& ctrl);
-        // 按完整初始解建立优先分支和固定月班次组。
-        static void prepare_branches(const SingleNode& candidate, PreProcessing& processing, Control& ctrl);
-
-        // 指派日实班次，检查技能、时间及上层继承资格。
-        static bool daily_real_schedule(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 检查日层已用医生能否联合匹配对应周层标签及人数名额。
-        static bool weekly_label_check(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 指派周实班次，与已指派日实班次统一核算实际占用。
-        static bool weekly_real_schedule(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 检查周日层所需医生集合能否联合匹配月层标签及人数名额。
-        static bool monthly_label_check(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 指派月实班次，保留上下层实际职责及候选池之间的兼容性。
-        static bool monthly_real_schedule(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 补全周、月虚班次人数，只登记候选池，不产生实际占用。
-        static bool virtual_schedule_completion(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 检查三层实班次人数、技能、时间、同班次去重及周月标签继承。
-        static bool check_solution(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 在全部任务完成后计算目标值，供初始解上界使用。
-        static bool objective_evaluation(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 分层实班次搜索，后续层失败时回退到前层，保留全部候选。
-        static bool real_schedule_search(SingleNode& node, PreProcessing& processing, Control& ctrl,
-                                         const std::string& layer);
-        // 初始解阶段只使用全局最大时限，不使用已有完整解的软时限。
-        static bool time_expired(Control& ctrl);
-        // 对已用医生与周或月虚职责名额执行标签匹配，不补全或提交虚班次。
-        static bool label_match_check(SingleNode& node, PreProcessing& processing, Control& ctrl,
-                                      const std::string& layer);
-        // 通过增广路径检查必须覆盖的医生集合能否匹配全部所需名额。
-        static bool label_match_augment(const std::string& doctor,
-                                        const std::map<std::string, std::vector<size_t>>& edges,
-                                        std::vector<std::string>& owner, std::vector<bool>& visited, Control& ctrl);
-    };
 
     Solution bb_solution; // 搜索最终的结果记录
 
@@ -230,6 +175,25 @@ public:
     // 搜索框架主函数
     SingleNode bb_searching(SingleNode& current_node, Solution& solution, Control& ctrl, PreProcessing& processing);
 
+    // 构建完整初始解
+    class InitialSchedule {
+    public:
+        // 构建实班次并补全虚班次，指引验证成功后保存完整初始解。
+        static SingleNode main_initial_schedule(const SingleNode& root_node, PreProcessing& processing, Control& ctrl);
+        // 按虚任务自身技能补足月层名额，保留实任务确定的登记身份，失败不修改输入节点。
+        static bool virtual_job_assign(SingleNode& node, PreProcessing& processing, Control& ctrl);
+        // 读取初始解分支控制参数，缺省关闭分支引导。
+        static void configure(Control& ctrl, DataReader& reader);
+        // 排序和筛选之后恢复初始解分支，模式 2 对固定任务仅保留该分支。
+        static void branch_adjust(const SingleNode& node, std::vector<SingleBranch>& branches,
+                                  const std::string& task, PreProcessing& processing, Control& ctrl);
+        // 为模式 2 固定组内的周虚职责，子 DFS 不得重新匹配这些指派。
+        static void subproblem_prepare(SingleNode& node, PreProcessing& processing, Control& ctrl);
+
+
+        // 初始解阶段只使用全局最大时限，不使用已有完整解的软时限。
+        static bool time_expired(Control& ctrl);
+    };
 
     // 分支管理相关函数
     class BranchManager {
@@ -240,7 +204,7 @@ public:
         static bool interval_match_check(JobDecision& job, ResourceDecision& res, PreProcessing& processing, const std::string& res_label = "MP");
         // 按指定月任务和医生的剩余时间窗计算下层覆盖数量。
         static int count_covered_subjobs(const SingleNode& node, const std::string& task_id,
-                                        const std::string& doctor_id, const PreProcessing& processing);
+                                         const std::string& doctor_id, const PreProcessing& processing);
         // 同组校验
         static bool class_match_check(SingleNode& current_node, JobDecision& job, ResourceDecision& res, PreProcessing& processing);
         // 相似分支筛选，保留差异化的分支
@@ -253,8 +217,7 @@ public:
     class NodeManager {
     public:
         // 生成初始节点
-        static SingleNode original_node_generation(PreProcessing& processing, Control& ctrl,
-                                                   InitialSchedule& initial_schedule);
+        static SingleNode root_node_generation(PreProcessing& processing, Control& ctrl);
         // 根据父节点生成子节点
         static SingleNode sub_node_generation(SingleNode& current_node, SingleBranch& sub_branch, PreProcessing& processing);
         // 节点之间复制
@@ -265,10 +228,7 @@ public:
         // 动态更新任务序列，并选取当前任务
         static void job_sequence_adjust(SingleNode& current_node, PreProcessing& processing);
         // 共用批量刷新入口，按模式检查全部未完成月任务或当前周实任务。
-        static bool resource_pool_adjust(SingleNode& node, PreProcessing& processing, Control& ctrl,
-                                         bool is_subproblem, SubConflict& conflict);
-        // 保留原单任务刷新实现，正常搜索不再调用。
-        static void resource_pool_adjust_old(SingleNode& current_node, PreProcessing& processing, Control& ctrl);
+        static bool resource_pool_adjust(SingleNode& node, PreProcessing& processing, Control& ctrl, bool is_subproblem=false);
     };
 
     class SolutionManager {
@@ -282,8 +242,6 @@ public:
     public:
         // 计算某个节点的松弛下界
         static void get_lower_bound(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 计算某个节点的上界
-        static double get_upper_bound();
     };
 
     // 子问题静态搜索函数集合，不实例化搜索器，节点状态统一由 SingleNode 持有。
@@ -337,8 +295,6 @@ public:
     // 集合运算的部分
     class IntervalCalculator {
     public:
-        // 集合增加元素,并检验合并
-        static void intervals_plus(std::vector<std::vector<int>>& intervals, const std::vector<std::vector<int>>& new_intervals);
         // 集合扣减,包含全扣减与仅交集段扣减
         static std::vector<std::vector<int>> intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied);
     };
@@ -349,7 +305,6 @@ public:
         // 打印功能
         static void print_local(const std::string& str, int print_on);
         // 计算任务区间与一组时间窗的交集，返回代表交集总时长的区间 [0, total_duration]
-        // static std::vector<int> calculate_overlap_interval(const std::vector<int>& task_interval, std::vector<std::vector<int>>& time_windows);
         static int calculate_overlap_interval(const std::vector<int>& task_interval, std::vector<std::vector<int>>& time_windows);
     };
 };
