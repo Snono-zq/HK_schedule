@@ -1,25 +1,28 @@
 #include "BranchBound.h"
 
 void BranchBound::main_branch_bound(PreProcessing& processing, DataReader& reader) {
-    CommonUtils::print_local("[Info] Start Model: BranchBound", 1);
+    CommonUtils::print_local("[Info] Start Model: BranchBound");
 
     // 初始化控制参数
     Control ctrl = Control::initialization(processing, reader);
+    CommonUtils::print_local(std::format("[Info] Guide mode: {}", ctrl.guide_on));
     // 初始化根节点、全局下界
     SingleNode root_node = NodeManager::root_node_generation(processing, ctrl);
     // 构建初始解、更新全局上界
     SingleNode initial_node = InitialSchedule::main_initial_schedule(root_node, processing, ctrl);
     // 初始化解方案记录
-    Solution solution = Solution::initialization(root_node, initial_node);
+    Solution solution = SolutionManager::initialization(root_node, initial_node);
     // 搜索主函数，递归调用
-    bb_searching(root_node, solution, ctrl, processing);
+    CommonUtils::print_local(std::format("[Info] Searching begin"));
+    BranchManager::bb_searching(root_node, solution, ctrl, processing);
+    CommonUtils::print_local(std::format("[Info] Searching finish"));
     // 获取搜索后的最优解
-    Solution::get_final_solution(solution, bb_solution, ctrl);
+    SolutionManager::get_final_solution(solution, bb_solution, ctrl);
 
     CommonUtils::print_local("[Info] Finish Model: BranchBound\n", 1);
 }
 
-BranchBound::Solution BranchBound::Solution::initialization(SingleNode& root_node, SingleNode& feasible_node) {
+BranchBound::Solution BranchBound::SolutionManager::initialization(SingleNode& root_node, SingleNode& feasible_node) {
     Solution solution;
     // 初始全局下界（即理论最优值）
     solution.lower_bound = root_node.lower_bound;
@@ -33,7 +36,7 @@ BranchBound::Solution BranchBound::Solution::initialization(SingleNode& root_nod
     return solution;
 }
 
-void BranchBound::Solution::get_final_solution(Solution& original_solution, Solution& final_solution, Control& ctrl) {
+void BranchBound::SolutionManager::get_final_solution(Solution& original_solution, Solution& final_solution, Control& ctrl) {
     final_solution = original_solution;
     auto end_time = std::chrono::steady_clock::now();
     std::chrono::duration<double> elapsed = end_time - ctrl.start_time;
@@ -80,10 +83,7 @@ BranchBound::Control BranchBound::Control::initialization(PreProcessing& process
             }
             const auto& doctor = row.at("physician_id");
             const auto& pool = job.resource_pool_vec;
-            if (c == 9) {
-                int ss = 0;
-            }
-            if (job.type != row.at("level") || job.resource_label != row.at("role") || skill != job.resource_skill ||
+            if (job.layer_type != row.at("level") || job.resource_label != row.at("role") || skill != job.resource_skill ||
                 std::ranges::find(pool, doctor) == pool.end()) {
                 throw std::runtime_error("[guide] Invalid schedule row: " + job_id + " / " + doctor);
             }
@@ -91,25 +91,12 @@ BranchBound::Control BranchBound::Control::initialization(PreProcessing& process
             c++;
             ctrl.guide_assignments[job_id][skill].push_back(doctor);
         }
-        for (const auto& [id, job] : processing.data_set.jobs) {
-            std::set<std::string> selected;
-            const auto& doctors = ctrl.guide_assignments.at(id).at(job.resource_skill);
-            if (doctors.size() != static_cast<size_t>(job.resource_num)) {
-                throw std::runtime_error("[guide] Schedule count mismatch: " + id);
-            }
-            for (const auto& doctor : doctors) {
-                if (!selected.insert(doctor).second) {
-                    throw std::runtime_error("[guide] Duplicate physician: " + id + " / " + doctor);
-                }
-            }
-        }
     }
-    InitialSchedule::configure(ctrl, reader);
     return ctrl;
 }
 
 
-BranchBound::SingleNode BranchBound::bb_searching(SingleNode& current_node, Solution& solution, Control& ctrl, PreProcessing& processing) {
+BranchBound::SingleNode BranchBound::BranchManager::bb_searching(SingleNode& current_node, Solution& solution, Control& ctrl, PreProcessing& processing) {
     // 指引模式逐项核对三层任务，避免仅月层完成就报告复现成功。
     if (ctrl.guide_on && current_node.job_pool.empty()) {
         for (const auto& [id, slots] : ctrl.guide_assignments) {
@@ -121,7 +108,7 @@ BranchBound::SingleNode BranchBound::bb_searching(SingleNode& current_node, Solu
             std::ranges::sort(expected);
             std::ranges::sort(actual);
             if (current_node.job_map.at(id).status != 1 || actual != expected) {
-                CommonUtils::print_local(std::format("[guide] Incomplete or mismatched task: {}", id), ctrl.guide_on);
+                CommonUtils::print_local(std::format("[guide] Incomplete or mismatched task: {}", id), ctrl.print_on_branch_info);
                 return current_node;
             }
         }
@@ -214,7 +201,7 @@ BranchBound::SingleNode BranchBound::bb_searching(SingleNode& current_node, Solu
 std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_generation(SingleNode& current_node, PreProcessing& processing, Control& ctrl) {
     const auto& job_info = processing.data_set.jobs.at(current_node.current_job);
     const auto& job = current_node.job_map.at(current_node.current_job);
-    const auto& pool = job.dynamic_resource_vec;
+    const auto& pool = job.dynamic_resource_pool_vec;
     std::vector<SingleBranch> sub_branches;
 
     // 指引开启时读取当前拆分任务的唯一技能组，并检查指定医生的动态资格。
@@ -267,8 +254,8 @@ bool BranchBound::BranchManager::interval_match_check(JobDecision& job, Resource
     bool is_match = false;
     auto& job_info = processing.data_set.jobs[job.id];
 
-    bool fully_match = job_info.label_type == "real";
-    bool semi_match = job_info.type == "M" && res_label != "MP";
+    bool fully_match = job_info.type_label == "real";
+    bool semi_match = job_info.layer_type == "M" && res_label != "MP";
 
     // 完全满足：任务区间必须被可用区间完全包含
     if (fully_match) {
@@ -399,24 +386,11 @@ void BranchBound::BranchManager::branch_filter(SingleNode& current_node, std::ve
             if (!time_contained) continue;
 
             // 规则3：技能 i 包含 j
-            auto it_r_i = processing.data_set.resources.find(i_doc);
-            auto it_r_j = processing.data_set.resources.find(j_doc);
-            if (it_r_i == processing.data_set.resources.end() || it_r_j == processing.data_set.resources.end()) continue;
-            const auto& r_i = it_r_i->second;
-            const auto& r_j = it_r_j->second;
+            auto& res1 = processing.data_set.resources[i_doc];
+            auto& res2 = processing.data_set.resources[j_doc];
 
-            std::set<std::string> skills_i, skills_j;
-            for (const auto& s : r_i.identity) skills_i.insert(s);
-            for (const auto& s : r_i.role) skills_i.insert(s);
-            for (const auto& s : r_i.title) skills_i.insert(s);
-            for (const auto& s : r_i.position) skills_i.insert(s);
-            for (const auto& s : r_i.department) skills_i.insert(s);
-
-            for (const auto& s : r_j.identity) skills_j.insert(s);
-            for (const auto& s : r_j.role) skills_j.insert(s);
-            for (const auto& s : r_j.title) skills_j.insert(s);
-            for (const auto& s : r_j.position) skills_j.insert(s);
-            for (const auto& s : r_j.department) skills_j.insert(s);
+            std::set<std::string> skills_i(res1.all_tags.begin(), res1.all_tags.end());
+            std::set<std::string> skills_j(res2.all_tags.begin(), res2.all_tags.end());
 
             bool skill_contained = true;
             for (const auto& s : skills_j) {
@@ -507,7 +481,7 @@ void BranchBound::BranchManager::branch_sort(SingleNode& current_node, std::vect
 
                 // 虚任务累加各人员的下层任务覆盖数，允许不同人员覆盖同一任务。
                 // 实任务不使用此指标，避免读取此前虚任务留下的覆盖计数。
-                if (job_info.label_type == "virtual") {
+                if (job_info.type_label == "virtual") {
                     covered_num += count_covered_subjobs(current_node, current_node.current_job, res_id, processing);
                 }
             }
@@ -590,9 +564,21 @@ BranchBound::SingleNode BranchBound::NodeManager::root_node_generation(PreProces
         JobDecision job;
         job.index = v.index;
         job.id = v.id;
-        job.dynamic_resource_vec = v.resource_pool_vec;
+        job.dynamic_resource_pool_vec = v.resource_pool_vec;
         root_node.job_map[k] = job;
     }
+    for (auto& [k, v] : processing.data_set.original_jobs) {
+        JobDecision job;
+        job.index = v.index;
+        job.id = v.id;
+        root_node.original_job_map[k] = job;
+        // 初始化月层已登记的人员数为0
+        for (auto& [k1, _] : v.resource_num_map) {
+            root_node.original_job_map[k].dynamic_resource_num_map[k1] = 0;
+            root_node.original_job_map[k].dynamic_assigned_res_map[k1] = {};
+        }
+    }
+
     root_node.job_pool = processing.data_set.monthly_job_comprehensive_ranking;
     root_node.job_pool_week = processing.data_set.job_week;
     root_node.job_pool_by_class = processing.data_set.monthly_job_class;
@@ -605,59 +591,35 @@ BranchBound::SingleNode BranchBound::NodeManager::root_node_generation(PreProces
 // 按实任务技能固定月层登记身份，在搜索末端补全月虚班次，失败则继续换人。
 // 当前仅完成实班次和月虚班次，周虚班次及完整初始解登记尚未接入。
 BranchBound::SingleNode BranchBound::InitialSchedule::main_initial_schedule(const SingleNode& root_node, PreProcessing& processing, Control& ctrl) {
+    if (ctrl.guide_on == 1) {
+        return root_node;
+    }
     SingleNode feasible_node;
     const auto& real_jobs = processing.data_set.real_job;
 
-    // 步骤 1. 按完整技能集合及职责定位唯一月层需求项，固定医生登记身份。
-    std::map<std::string, std::string> monthly_tasks;
-    for (const auto& job_id : real_jobs) {
-        const auto& job_info = processing.data_set.jobs.at(job_id);
-        if (job_info.type == "M") {
-            monthly_tasks[job_id] = job_id;
-            continue;
-        }
-        const auto parent = processing.data_set.original_jobs.find(job_info.monthly_project_id);
-        if (parent != processing.data_set.original_jobs.end()) {
-            const std::set<std::string> skills(
-                job_info.resource_skill.begin(), job_info.resource_skill.end());
-            for (const auto& task : parent->second.job_class) {
-                const auto& monthly_job_info = processing.data_set.jobs.at(task);
-                const std::set<std::string> monthly_skills(
-                    monthly_job_info.resource_skill.begin(),
-                    monthly_job_info.resource_skill.end());
-                if (monthly_job_info.label_type == "virtual" &&
-                    monthly_job_info.resource_label == job_info.resource_label &&
-                    monthly_skills == skills) {
-                    monthly_tasks[job_id] = task;
-                }
-            }
-        }
-    }
-
-    // 步骤 2. 初始化搜索状态，每个位置保存指派前节点和下一名待尝试医生的位置。
+    // 初始化搜索状态，每个位置保存指派前节点和下一名待尝试医生的位置
     // 将实班次的静态资源向量直接复制到动态资源向量。
     std::vector<SingleNode> current_nodes(real_jobs.size() + 1);
     std::vector<size_t> next_doctor(real_jobs.size(), 0);
     NodeManager::node_copy(root_node, current_nodes.front());
     for (const auto& job_id : real_jobs) {
         const auto& job_info = processing.data_set.jobs.at(job_id);
-        current_nodes.front().job_map.at(job_id).dynamic_resource_vec =
+        current_nodes.front().job_map.at(job_id).dynamic_resource_pool_vec =
             job_info.resource_pool_vec;
     }
+    current_nodes.front().job_pool = processing.data_set.real_job;
 
-    size_t position = 0;
+    size_t position = 0; // 节点位置标记，对应的是DFS搜索深度
     bool found = false;
 
-    // 步骤 3. 迭代搜索，按当前位置执行末端月池匹配、实班次指派及子节点前向检查。
+    // 迭代搜索，按当前位置执行末端月池匹配、实班次指派及子节点前向检查。
     while (true) {
-        auto& node = current_nodes[position];
-
-        // 步骤 3.1. 检查全局时限。
-        if (time_expired(ctrl)) {
+        if (CommonUtils::time_expired(ctrl)) {
             break;
         }
+        auto& node = current_nodes[position];
 
-        // 步骤 3.2. 到达实班次搜索末端后，在独立候选节点中补全月虚班次。
+        // 到达实班次搜索末端后，在独立候选节点中补全月虚班次。
         // 所有月池均匹配成功才结束搜索，失败则丢弃本次月池结果并回退实班次。
         if (position == real_jobs.size()) {
             if (virtual_job_assign(node, processing, ctrl)) {
@@ -671,115 +633,222 @@ BranchBound::SingleNode BranchBound::InitialSchedule::main_initial_schedule(cons
             continue;
         }
 
-        const auto& job_id = real_jobs[position];
-        const auto& job_info = processing.data_set.jobs.at(job_id);
-        const auto& pool = node.job_map.at(job_id).dynamic_resource_vec;
-        auto& doctor_position = next_doctor[position];
+        // 获取当前的待作业任务信息
+        get_next_job(node, processing);
+        // 调整资源使用的顺序
+        dynamic_resource_sorted(node, processing, ctrl);
 
-        // 步骤 3.3. 未到搜索末端时，当前候选耗尽触发回溯。
-        // 上一位置的节点未被修改，因此时间窗、负荷和任务记录一并恢复。
-        if (doctor_position >= pool.size()) {
-            doctor_position = 0;
+        // 尝试当前任务的所有可用资源
+        auto res_candidate = enumerate_resource(current_nodes, processing, position, next_doctor);
+        if (res_candidate.empty()) {
             if (position == 0) {
                 break;
             }
             --position;
             continue;
         }
+        // CommonUtils::print_local(std::format("[Info] Current depth: {}, doctor index: {}", position, next_doctor[position]));
+        ++position;
+        if (position < real_jobs.size()) {
+            next_doctor[position] = 0;
+        }
+    }
 
-        // 步骤 3.4. 尝试当前实班次的下一名医生，在下一位置节点中更新实际占用。
-        const auto& doctor = pool[doctor_position];
-        ++doctor_position;
-        auto& child = current_nodes[position + 1];
-        NodeManager::node_copy(node, child);
-        auto& job = child.job_map.at(job_id);
-        job.assigned_res_vec = {doctor};
-        job.status = 1;
-        NodeManager::real_resource_assignment(child, job_id, doctor, processing);
-        std::erase(child.job_pool, job_id);
-        std::erase(child.job_pool_week[job_info.week_id][job_info.type], job_id);
-        std::erase(child.job_pool_by_class[job_info.project_id], job_id);
+    // 处理搜索退出结果，区分超时与无法同时完成实班次和月池的搜索穷尽。
+    if (!found) {
+        if (ctrl.searching_end) {
+            throw std::runtime_error("[Error] Time out in searching initial solution");
+        }
+        feasible_node.benders_cut = 1;
+    }
+    else {
+        feasible_node = current_nodes[position];
+        BoundManager::get_lower_bound(feasible_node, processing, ctrl);
+        CommonUtils::print_local("[Info] Initial solution obtained");
+    }
+    return feasible_node;
+}
 
-        // 步骤 3.5. 按实任务技能登记到固定月虚需求项，同身份复用不重复占名额。
-        if (job_info.type != "M") {
-            auto& registered = child.job_map.at(monthly_tasks.at(job_id)).assigned_res_vec;
-            if (std::ranges::find(registered, doctor) == registered.end()) {
-                registered.push_back(doctor);
-            }
+// 按动态候选池规模升序排列任务，同规模时保留原顺序。
+void BranchBound::InitialSchedule::get_next_job(SingleNode& node, PreProcessing& processing) {
+    // 优先安排候选医生较少的任务。
+    std::ranges::stable_sort(
+        node.job_pool,
+        [&node](const std::string& left, const std::string& right) {
+            const auto left_size =
+                node.job_map.at(left).dynamic_resource_pool_vec.size();
+            const auto right_size =
+                node.job_map.at(right).dynamic_resource_pool_vec.size();
+            const bool prefer = left_size < right_size;
+            return prefer;
+        });
+
+    // 保持当前任务与任务池首项一致。
+    node.current_job = node.job_pool.front();
+}
+
+// 按登记名额和目标收益预计算医生得分，再稳定排序。
+void BranchBound::InitialSchedule::dynamic_resource_sorted(SingleNode& node, PreProcessing& processing, Control& ctrl) {
+    auto& job_info = processing.data_set.jobs.at(node.current_job);
+    auto& job = node.job_map.at(node.current_job);
+    auto& pool = job.dynamic_resource_pool_vec; // 当前任务的候选人员池，逐人检查后才能指派。
+
+    const auto& upper_job_id = job_info.monthly_project_id;
+    auto& upper_job_info = processing.data_set.original_jobs.at(upper_job_id);
+    auto& upper_job = node.original_job_map.at(upper_job_id);
+    auto& upper_pool = upper_job.assigned_res_vec;
+
+
+    // 模块 1. 汇总当前负荷，供各候选医生计算试排后的 Jain 不均衡度。
+    double sum_workload = processing.data_set.total_workload;
+    double sum_workload_squared = 0.0;
+    for (const auto& [res_id, resource] : node.resource_map) {
+        sum_workload += resource.current_workload;
+        sum_workload_squared += resource.current_workload * resource.current_workload;
+    }
+    const double resource_count = static_cast<double>(node.resource_map.size());
+    const std::vector<int> task_interval = {job_info.begin_time_int, job_info.end_time_int};
+    // 三项目标均已归一化，登记分档间隔大于其加权得分的最大差值。
+    const double registration_score = 1.0 + std::abs(ctrl.weight_obj_workload) +
+        std::abs(ctrl.weight_obj_holiday) + std::abs(ctrl.weight_obj_training);
+
+    // 模块 2. 在排序前逐人计算目标得分和登记优先级，不修改实际指派状态。
+    std::map<std::string, double> score = {};
+    for (const auto& res_id : pool) {
+        auto& resource_info = processing.data_set.resources.at(res_id);
+        auto& resource = node.resource_map.at(res_id);
+
+        // 负荷成本采用当前医生承担任务后全体医生的 Jain 不均衡度。
+        const double assigned_sum_workload = sum_workload + job_info.workload;
+        const double assigned_sum_workload_squared = sum_workload_squared +
+            2.0 * resource.current_workload * job_info.workload + job_info.workload * job_info.workload;
+        double workload_cost = 0.0;
+        if (assigned_sum_workload_squared > 0.0 && resource_count > 0.0) {
+            workload_cost = 1.0 - assigned_sum_workload * assigned_sum_workload /
+                (resource_count * assigned_sum_workload_squared);
         }
 
-        // 步骤 3.6. 刷新子节点全部未完成实班次的资源池，并检查空池。
-        // 已完成任务不再刷新，候选须满足固定身份、月层人数和实际时间约束。
+        // 假期成本仅统计本次新增占用，并按全局小时基准归一化。
+        double holiday_cost = 0.0;
+        if (processing.data_set.total_achievable_holiday_hours > 0.0) {
+            const double holiday_seconds = CommonUtils::calculate_overlap_interval(
+                task_interval, resource_info.holiday_intervals);
+            holiday_cost = holiday_seconds / 3600.0 / processing.data_set.total_achievable_holiday_hours;
+        }
+
+        // 培训收益仅计入 STR 承担日任务的情况，零基准时保持为零。
+        double training_benefit = 0.0;
+        if (job_info.layer_type == "D" && processing.data_set.total_training_efficiency > 0.0 &&
+            std::ranges::find(processing.data_set.STR_vec, res_id) != processing.data_set.STR_vec.end()) {
+            training_benefit = job_info.training_efficiency / processing.data_set.total_training_efficiency;
+        }
+        score[res_id] = ctrl.weight_obj_training * training_benefit -
+            ctrl.weight_obj_workload * workload_cost - ctrl.weight_obj_holiday * holiday_cost;
+
+        // 未登记且有名额时优先新增，名额已满时将未登记医生放至最后。
+        // const int current_num = upper_job.dynamic_resource_num_map.at(job_info.skill_label);
+        const int current_num = upper_job.dynamic_assigned_res_map.at(job_info.skill_label).size();
+        const int max_num = upper_job_info.resource_num_map.at(job_info.skill_label);
+        const bool reused = std::ranges::find(upper_pool, res_id) != upper_pool.end();
+        if (!reused) {
+            if (current_num < max_num) {
+                score[res_id] += registration_score;
+            }
+            else {
+                score[res_id] -= registration_score;
+            }
+        }
+    }
+
+    // 模块 3. 按最终得分降序排列，同分时保留原顺序。
+    std::stable_sort(pool.begin(), pool.end(), [&](const std::string& left, const std::string& right) {
+        const bool prefer = score.at(left) > score.at(right);
+        return prefer;
+    });
+}
+
+std::string BranchBound::InitialSchedule::enumerate_resource(std::vector<SingleNode>& current_nodes, PreProcessing& processing, size_t position, std::vector<size_t>& next_doctor) {
+    std::string res_candidate;
+
+    auto node = current_nodes[position];
+    auto& pool = node.job_map.at(node.current_job).dynamic_resource_pool_vec; // 当前任务的候选人员池，逐人检查后才能指派。
+    auto job_id = node.current_job;
+
+    // 尝试当前任务的所有可用资源
+    while (true) {
+        // 尝试医生
+        auto& res_position = next_doctor[position];
+
+        // 如果所有医生都已经遍历完仍没有可行解，则回退
+        if (res_position >= pool.size()) {
+            res_position = 0;
+            break;
+        }
+
+        // 检查当前医生的实际时间窗，在子节点中试排并更新实际占用。
+        const auto& current_res_id = pool[res_position];
+        ++res_position;
+
+        auto& child_node = current_nodes[position + 1];
+        NodeManager::node_copy(node, child_node);
+
+        // 每次试排都从父节点复制，覆盖该位置上一次失败的试排状态。
+        auto& job_info = processing.data_set.jobs.at(job_id);
+        auto& job = child_node.job_map.at(job_id);
+        auto& upper_job_info = processing.data_set.original_jobs.at(job_info.monthly_project_id);
+        auto& upper_job = child_node.original_job_map.at(job_info.monthly_project_id);
+        auto& registered = upper_job.assigned_res_vec;
+
+        // 检查医生是否满足时间窗约束
+        if (!BranchManager::interval_match_check(job, node.resource_map.at(current_res_id), processing, job_info.resource_label)) {
+            continue;
+        }
+        if (current_res_id == "FeiShoujun") {
+            int ss = 0;
+        }
+        // 模块 1. 按当前任务的技能标签检查月层名额和登记身份，通过后更新月实例登记池。
+        bool check_upper_limit = true;
+
+        // 新医生占用当前技能标签的名额，其他标签的登记人数不计入该项上限。
+        if (std::ranges::find(registered, current_res_id) == registered.end()) {
+            // 查看当前医生登记后是否会超出上限
+            // int current_num = upper_job.dynamic_resource_num_map.at(job_info.skill_label);
+            int current_num = upper_job.dynamic_assigned_res_map.at(job_info.skill_label).size();
+            int max_num = upper_job_info.resource_num_map.at(job_info.skill_label);
+
+            if (current_num + 1 > max_num) {
+                check_upper_limit = false;
+            }
+        }
+        if (!check_upper_limit) {
+            continue;
+        }
+
+        NodeManager::real_resource_assignment(child_node, job_id, current_res_id, processing);
+
+        // 模块 2. 从静态池筛选满足月层登记限制和实际时间窗的医生，重建后续任务候选池并检查空池。
         bool empty_pool = false;
-        size_t job_position = 0;
-        for (const auto& child_job_id : real_jobs) {
+        for (const auto& child_job_id : processing.data_set.real_job) {
+            const auto& child_job_info = processing.data_set.jobs.at(child_job_id);
+            auto& child_job = child_node.job_map.at(child_job_id);
             // 跳过包括当前已指派任务在内的全部已完成任务。
-            const bool assigned_position = job_position <= position;
-            ++job_position;
-            if (assigned_position) {
+            if (child_job.status == 1) {
                 continue;
             }
-
-            const auto& child_job_info = processing.data_set.jobs.at(child_job_id);
-            const auto& monthly_task = monthly_tasks.at(child_job_id);
-            const auto& monthly_job_info = processing.data_set.jobs.at(monthly_task);
-            const auto& registered = child.job_map.at(monthly_task).assigned_res_vec;
-            auto& child_job = child.job_map.at(child_job_id);
-            auto& child_pool = child_job.dynamic_resource_vec;
-            child_pool.clear();
-
-            for (const auto& child_doctor : child_job_info.resource_pool_vec) {
-                if (std::ranges::find(
-                        monthly_job_info.resource_pool_vec, child_doctor) ==
-                    monthly_job_info.resource_pool_vec.end()) {
-                    continue;
-                }
-
-                const bool reused =
-                    std::ranges::find(registered, child_doctor) != registered.end();
-
-                if (!reused && registered.size() >=
-                    static_cast<size_t>(monthly_job_info.resource_num)) {
-                    continue;
-                }
-
-                bool other_identity = false;
-                for (const auto& task :
-                     processing.data_set.original_jobs.at(monthly_job_info.project_id).job_class) {
-                    const auto& assigned = child.job_map.at(task).assigned_res_vec;
-                    if (task != monthly_task &&
-                        std::ranges::find(assigned, child_doctor) != assigned.end()) {
-                        other_identity = true;
-                        break;
-                    }
-                }
-
-                if (other_identity) {
-                    continue;
-                }
-
-                if (BranchManager::interval_match_check(
-                    child_job, child.resource_map.at(child_doctor),
-                    processing, child_job_info.resource_label)) {
-                    child_pool.push_back(child_doctor);
-                }
+            // 跳过不包含该资源的任务
+            if (std::ranges::find(child_job.dynamic_resource_pool_vec, current_res_id) == child_job.dynamic_resource_pool_vec.end()) {
+                continue;
             }
-
-            // 优先复用同身份已登记医生，减少新增人数。
-            std::stable_sort(
-                child_pool.begin(), child_pool.end(),
-                [&](const std::string& left, const std::string& right) {
-                    const bool left_used =
-                        std::ranges::find(registered, left) != registered.end();
-                    const bool right_used =
-                        std::ranges::find(registered, right) != registered.end();
-                    const bool prefer = left_used && !right_used;
-                    return prefer;
-                });
-
-            if (child_pool.empty()) {
+            // 跳过时间不重叠的任务（必定不会有影响）
+            if (std::max(child_job_info.begin_time_int, job_info.begin_time_int) >= std::min(child_job_info.end_time_int, job_info.end_time_int)) {
+                continue;
+            }
+            // 有时间重叠，则直接去除该资源
+            if (child_job.dynamic_resource_pool_vec.size() == 1) {
                 empty_pool = true;
+                break;
             }
+            std::erase(child_job.dynamic_resource_pool_vec, current_res_id);
         }
 
         // 子节点不可行，直接尝试当前节点的下一名候选医生。
@@ -787,220 +856,64 @@ BranchBound::SingleNode BranchBound::InitialSchedule::main_initial_schedule(cons
             continue;
         }
 
-        // 步骤 3.7. 前进并重置新位置的枚举进度。
-        ++position;
-        if (position < real_jobs.size()) {
-            next_doctor[position] = 0;
-        }
+        // 当前登记和后续候选池检查通过，接受本次试排并继续搜索。
+        res_candidate = current_res_id;
+        break;
     }
-
-    // 步骤 4. 处理搜索退出结果，区分超时与无法同时完成实班次和月池的搜索穷尽。
-    if (!found) {
-        if (ctrl.searching_end) {
-            throw std::runtime_error("[Error] Time out in searching initial solution");
-        }
-    }
-    else {
-        feasible_node = current_nodes[position];
-        BoundManager::get_lower_bound(feasible_node, processing, ctrl);
-        CommonUtils::print_local("[Info] Initial solution obtained", 1);
-    }
-    return feasible_node;
+    return res_candidate;
 }
 
 // 按目标月虚任务的技能选择补充医生，仅回溯新增人员，不迁移已登记医生的身份。
 bool BranchBound::InitialSchedule::virtual_job_assign(SingleNode& node, PreProcessing& processing, Control& ctrl) {
-    // 步骤 1. 检查现有登记并选择尚未补足的月虚需求项。
-    if (time_expired(ctrl)) {
-        return false;
-    }
-    std::string selected;
-    std::map<std::string, size_t> registration_count;
-    for (const auto& [parent, original] : processing.data_set.original_jobs) {
-        if (original.type != "M") {
+    // 补足的月虚需求项。
+    // 遍历所有的月班次实例
+    for (auto& [id_original_job,original_job] : node.original_job_map) {
+        auto& original_job_info = processing.data_set.original_jobs.at(id_original_job);
+        if (original_job_info.layer_type != "M") {
             continue;
         }
-        std::set<std::string> used;
-        for (const auto& task : original.job_class) {
-            const auto& info = processing.data_set.jobs.at(task);
-            const auto& assigned = node.job_map.at(task).assigned_res_vec;
-            if (info.resource_num < 0 || assigned.size() > static_cast<size_t>(info.resource_num)) {
-                return false;
-            }
-            for (const auto& doctor : assigned) {
-                if (!used.insert(doctor).second ||
-                    std::ranges::find(info.resource_pool_vec, doctor) == info.resource_pool_vec.end()) {
-                    return false;
-                }
-                ++registration_count[doctor];
-            }
-            if (selected.empty() && info.label_type == "virtual" && assigned.size() < static_cast<size_t>(info.resource_num)) {
-                selected = task;
-            }
-        }
-    }
-
-    // 步骤 2. 全部月虚名额填满后统一提交任务状态和月层继承池。
-    if (selected.empty()) {
-        if (time_expired(ctrl)) {
-            return false;
-        }
-        for (const auto& [parent, original] : processing.data_set.original_jobs) {
-            if (original.type != "M") {
+        // 遍历所有的技能标签
+        for (auto& [skill_label, res_vec] : original_job.dynamic_assigned_res_map) {
+            // 找到未满的标签项补充人员
+            auto max_num = original_job_info.resource_num_map.at(skill_label);
+            if (res_vec.size() >= max_num) {
                 continue;
             }
-            auto& pool = node.res_pool_by_class[parent];
-            pool.clear();
-            for (const auto& task : original.job_class) {
-                const auto& info = processing.data_set.jobs.at(task);
-                if (info.label_type == "virtual") {
-                    auto& job = node.job_map.at(task);
-                    pool.insert(pool.end(), job.assigned_res_vec.begin(), job.assigned_res_vec.end());
-                    job.status = 1;
-                    std::erase(node.job_pool, task);
-                    std::erase(node.job_pool_week[info.week_id][info.type], task);
-                    std::erase(node.job_pool_by_class[info.project_id], task);
+            // 识别可用于补充的资源
+            for (auto& res_candidate_id : original_job_info.resource_pool_map[skill_label]) {
+                if (std::ranges::find(res_vec, res_candidate_id) != res_vec.end()) {
+                    continue;
+                }
+                res_vec.emplace_back(res_candidate_id);
+                if (res_vec.size() >= max_num) {
+                    break;
                 }
             }
+            // 如果无法补全则解无效
+            if (res_vec.size() < max_num) {
+                return false;
+            }
         }
-        return true;
     }
 
-    // 步骤 3. 从目标任务的静态池补人，不检查虚任务时间，不重复占据本月实例其他名额。
-    const auto& info = processing.data_set.jobs.at(selected);
-    std::set<std::string> used;
-    for (const auto& task : processing.data_set.original_jobs.at(info.project_id).job_class) {
-        const auto& assigned = node.job_map.at(task).assigned_res_vec;
-        used.insert(assigned.begin(), assigned.end());
-    }
-    auto pool = info.resource_pool_vec;
-    for (const auto& doctor : pool) {
-        registration_count[doctor];
-    }
-    std::stable_sort(pool.begin(), pool.end(), [&](const std::string& left, const std::string& right) {
-        bool fewer = registration_count.at(left) < registration_count.at(right);
-        return fewer;
-    });
-    for (const auto& doctor : pool) {
-        if (time_expired(ctrl)) {
-            return false;
-        }
-        if (used.contains(doctor)) {
+    // 指派所有虚班次，不检查虚任务时间
+    for (auto& [id_job,job] : node.job_map) {
+        auto& job_info = processing.data_set.jobs.at(id_job);
+        if (job_info.type_label == "real") {
             continue;
         }
-        SingleNode child;
-        NodeManager::node_copy(node, child);
-        child.job_map.at(selected).assigned_res_vec.push_back(doctor);
-        if (virtual_job_assign(child, processing, ctrl)) {
-            node = std::move(child);
-            return true;
+        // 获取父层给定的可用资源池
+        auto& upper_job = node.original_job_map.at(job_info.monthly_project_id);
+        auto& pool = upper_job.dynamic_assigned_res_map[job_info.skill_label];
+        // 可增加选择资源的步骤，选择担任虚职最少的资源
+        auto& candidate_res = pool.front();
+        if (!candidate_res.empty()) {
+            job.status = 1;
+            job.assigned_res_vec = {candidate_res};
         }
     }
-    return false;
+    return true;
 }
-
-
-// 总开关关闭全部初始解功能，启用后再读取分支模式。
-void BranchBound::InitialSchedule::configure(Control& ctrl, DataReader& reader) {
-    // 总开关优先，关闭时清除旧提示并忽略全部初始解子参数。
-    const auto& parameters = reader.data_set.global_parameter_dict;
-    ctrl.initial_on = false;
-    ctrl.initial_schedule_mode = 0;
-    ctrl.initial_assignments.clear();
-    ctrl.initial_fixed_tasks.clear();
-    ctrl.initial_failure.clear();
-    if (parameters.contains("initial_on")) {
-        const auto& value = parameters.at("initial_on");
-        if (value != "0" && value != "1") {
-            throw std::runtime_error("initial_on must be 0 or 1.");
-        }
-        ctrl.initial_on = value == "1";
-    }
-    if (!ctrl.initial_on) {
-        return;
-    }
-    if (parameters.contains("initial_schedule_mode")) {
-        ctrl.initial_schedule_mode = std::stoi(parameters.at("initial_schedule_mode"));
-    }
-    if (parameters.contains("initial_fixed_ratio")) {
-        ctrl.initial_fixed_ratio = std::stod(parameters.at("initial_fixed_ratio"));
-    }
-    if (ctrl.initial_schedule_mode < 0 || ctrl.initial_schedule_mode > 2 ||
-        !(ctrl.initial_fixed_ratio >= 0 && ctrl.initial_fixed_ratio < 1)) {
-        throw std::runtime_error("initial_schedule_mode must be 0/1/2; initial_fixed_ratio must be in [0,1).");
-    }
-}
-
-
-// 生成可行的初始解分支并优先尝试，固定任务只保留初始解对应的分支。
-void BranchBound::InitialSchedule::branch_adjust(const SingleNode& node, std::vector<SingleBranch>& branches,
-                                                 const std::string& task, PreProcessing& processing, Control& ctrl) {
-    // 指引验证独立于两种搜索模式，关闭模式保持原分支行为。
-    if (!ctrl.initial_on || ctrl.guide_on || ctrl.initial_schedule_mode == 0 || !ctrl.initial_assignments.contains(task)) {
-        return;
-    }
-    bool fixed = ctrl.initial_schedule_mode == 2 && ctrl.initial_fixed_tasks.contains(task);
-    const auto& job_info = processing.data_set.jobs.at(task);
-    const auto& doctors = ctrl.initial_assignments.at(task).at(job_info.resource_skill);
-    const auto& pool = node.job_map.at(task).dynamic_resource_vec;
-    SingleBranch preferred;
-    preferred.x_id = task;
-    preferred.y_id_vec = doctors;
-    preferred.y_skill_map[job_info.resource_skill] = doctors;
-    bool feasible = true;
-    for (const auto& doctor : doctors) {
-        if (std::ranges::find(pool, doctor) == pool.end()) {
-            feasible = false;
-        }
-    }
-    if (fixed) {
-        branches.clear();
-    }
-    if (!feasible) {
-        return;
-    }
-    // 在已有筛选和排序之后插入，防止初始解分支被数量限制或相似分支筛掉。
-    auto expected = preferred.y_id_vec;
-    std::ranges::sort(expected);
-    std::erase_if(branches, [&](const SingleBranch& branch) {
-        auto actual = branch.y_id_vec;
-        std::ranges::sort(actual);
-        bool same = actual == expected;
-        return same;
-    });
-    branches.insert(branches.begin(), std::move(preferred));
-}
-
-// 固定周虚职责仅限制匹配，不登记实际工作或占用。
-void BranchBound::InitialSchedule::subproblem_prepare(SingleNode& node, PreProcessing& processing, Control& ctrl) {
-    // 月虚职责由主 DFS 的固定分支控制，周虚职责由子 DFS 匹配入口控制。
-    if (!ctrl.initial_on || ctrl.guide_on) {
-        return;
-    }
-    for (const auto& id : ctrl.initial_fixed_tasks) {
-        const auto& job_info = processing.data_set.jobs.at(id);
-        if (job_info.type == "W" && job_info.label_type == "virtual" && job_info.week_id == node.sub_week) {
-            node.sub_fixed_virtual[id] = ctrl.initial_assignments.at(id).at(job_info.resource_skill);
-        }
-    }
-}
-
-
-// 初始解阶段使用从主搜索起点计算的最大时限，超时保持未判定语义。
-bool BranchBound::InitialSchedule::time_expired(Control& ctrl) {
-    // 不使用 searching_time，避免首个实班次方案受完整解的软停止条件影响。
-    if (ctrl.searching_end) {
-        return true;
-    }
-    if (ctrl.max_searching_time > 0) {
-        std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - ctrl.start_time;
-        if (elapsed.count() >= ctrl.max_searching_time) {
-            ctrl.searching_end = true;
-        }
-    }
-    return ctrl.searching_end;
-}
-
 
 // 使用拆分任务的新字段，保留现有搜索与运行态结构。
 BranchBound::SingleNode BranchBound::NodeManager::sub_node_generation(SingleNode& current_node, SingleBranch& sub_branch, PreProcessing& processing) {
@@ -1041,7 +954,7 @@ BranchBound::SingleNode BranchBound::NodeManager::sub_node_generation(SingleNode
 
     // 更新子节点信息
     std::erase(sub_node.job_pool, job.id);
-    std::erase(sub_node.job_pool_week[job_info.week_id][job_info.type], job.id);
+    std::erase(sub_node.job_pool_week[job_info.week_id][job_info.layer_type], job.id);
     std::erase(sub_node.job_pool_by_class[job_info.project_id], job.id);
 
     if (sub_node.job_pool.empty()) {
@@ -1058,19 +971,37 @@ void BranchBound::NodeManager::node_copy(const SingleNode& original_node, Single
 }
 
 // 主子 DFS 共用实职责的资源记账，虚职责不调用本函数。
-void BranchBound::NodeManager::real_resource_assignment(SingleNode& node, const std::string& task,
-                                                        const std::string& doctor, PreProcessing& processing) {
-    // 按实任务登记记录并扣减实际占用。
-    const auto& job_info = processing.data_set.jobs.at(task);
+void BranchBound::NodeManager::real_resource_assignment(SingleNode& node, const std::string& task, const std::string& doctor, PreProcessing& processing) {
+    // 任务属性更新
+    auto& job_info = processing.data_set.jobs.at(task);
+    auto& job = node.job_map.at(task);
+
+    job.assigned_res_vec = {doctor};
+    job.status = 1;
+
+    // 资源属性更新
+    auto& resource_info = processing.data_set.resources.at(doctor);
     auto& resource = node.resource_map.at(doctor);
+
     std::vector<int> interval = {job_info.begin_time_int, job_info.end_time_int};
     resource.job_record.push_back({task, job_info.resource_label});
     resource.job_record_by_date[job_info.date_time_str]["full_check"].emplace_back(task);
-    IntervalCalculator::intervals_minus(resource.dynamic_intervals, interval);
+    CommonUtils::intervals_minus(resource.dynamic_intervals, interval);
     // 同步累计假期占用与工作负荷。
-    resource.current_holiday_occupation += CommonUtils::calculate_overlap_interval(
-        interval, processing.data_set.resources.at(doctor).holiday_intervals);
+    resource.current_holiday_occupation += CommonUtils::calculate_overlap_interval(interval, resource_info.holiday_intervals);
     resource.current_workload += job_info.workload;
+
+    // 更新父任务属性
+    auto& upper_job = node.original_job_map.at(job_info.monthly_project_id);
+    // 登记新加入资源
+    if (std::ranges::find(upper_job.assigned_res_vec, resource_info.id) == upper_job.assigned_res_vec.end()) {
+        upper_job.assigned_res_vec.emplace_back(resource_info.id);
+        upper_job.dynamic_assigned_res_map[job_info.skill_label].emplace_back(resource_info.id);
+        // upper_job.dynamic_resource_num_map[job_info.skill_label]++;
+    }
+
+    // 更新节点属性
+    std::erase(node.job_pool, job_info.id);
 }
 
 void BranchBound::NodeManager::job_sequence_adjust(SingleNode& current_node, PreProcessing& processing) {
@@ -1103,7 +1034,7 @@ bool BranchBound::NodeManager::resource_pool_adjust(SingleNode& node, PreProcess
         }
         const auto& job_info = processing.data_set.jobs.at(idx_job);
         // 每次从基础候选重建，避免沿用父节点的动态候选和排序结果。
-        auto& pool = job.dynamic_resource_vec;
+        auto& pool = job.dynamic_resource_pool_vec;
         pool.clear();
         if (is_subproblem) {
             const auto& base = node.sub_base_pools.at(idx_job);
@@ -1223,10 +1154,15 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
     if (node.benders_cut == 1) {
         return;
     }
-    double obj1 = 0.0;
-    double obj2 = 0.0;
-    double obj3 = 0.0;
+    auto obj1 = lb_workload(node, processing, ctrl);
+    auto obj2 = lb_holiday(node, processing, ctrl);
+    auto obj3 = lb_training(node, processing, ctrl);
 
+    node.partial_lower_bound = {obj1, obj2, obj3};
+    node.lower_bound = obj1 + obj2 + obj3;
+}
+
+double BranchBound::BoundManager::lb_workload(SingleNode& node, PreProcessing& processing, Control& ctrl) {
     // 目标1 任务负荷差距 越小越好
     // 收集当前所有医生的负荷
     std::vector<std::pair<std::string, double>> current_workload;
@@ -1247,7 +1183,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
             vec_tmp.insert(vec_tmp.end(), job.assigned_res_vec.begin(), job.assigned_res_vec.end());
             continue;
         }
-        const auto& candidate_res = job.dynamic_resource_vec;
+        const auto& candidate_res = job.dynamic_resource_pool_vec;
         auto& res = processing.data_set.resources;
         int count = 0;
         // 指派前重新整理医生的负荷情况
@@ -1303,7 +1239,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
                 if (job.status == 1) {
                     continue;
                 }
-                const auto& candidate_res = job.dynamic_resource_vec;
+                const auto& candidate_res = job.dynamic_resource_pool_vec;
                 auto& res = processing.data_set.resources;
                 int count = 0;
                 // 指派前重新整理医生的负荷情况
@@ -1351,7 +1287,7 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
                     if (job.status == 1) {
                         continue;
                     }
-                    const auto& candidate_res = job.dynamic_resource_vec;
+                    const auto& candidate_res = job.dynamic_resource_pool_vec;
 
                     int count = 0;
                     // 指派前重新整理医生的负荷情况
@@ -1400,9 +1336,12 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
         jain_fairness = (sum_w * sum_w) / (res_num * sum_w2);
     }
 
-    obj1 = ctrl.weight_obj_workload * (1 - jain_fairness);
+    double obj = ctrl.weight_obj_workload * (1 - jain_fairness);
+    return obj;
+}
 
 
+double BranchBound::BoundManager::lb_holiday(SingleNode& node, PreProcessing& processing, Control& ctrl) {
     // 目标2：松弛的假期占用（基于模拟分配法，只排除休假医生）
     double relaxed_holiday_occupation = 0.0;
     for (auto& [k_res, v_res] : node.resource_map) {
@@ -1412,14 +1351,14 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
     for (auto job_id : node.job_pool) {
         auto& job = node.job_map[job_id];
         auto& job_info = processing.data_set.jobs[job_id];
-        if (job_info.type != "M") {
+        if (job_info.layer_type != "M") {
             continue;
         }
         std::vector<int> task_interval = {job_info.begin_time_int, job_info.end_time_int};
         int task_duration = job_info.end_time_int - job_info.begin_time_int;
 
         // 直接读取当前拆分任务的动态候选医生
-        const auto& candidate_res = job.dynamic_resource_vec;
+        const auto& candidate_res = job.dynamic_resource_pool_vec;
         // 记录不同医生执行该任务所需要占用的假期时间，选取其中最少的
         std::vector<double> current_occupation;
         auto required_num = job_info.resource_num;
@@ -1443,10 +1382,6 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
         if (available_count < required_num) {
             // 防止独立调用下界时对人数不足的候选池越界访问。
             const int shortage = required_num - available_count;
-            if (current_occupation.size() < static_cast<size_t>(shortage)) {
-                node.benders_cut = 1;
-                return;
-            }
             std::sort(current_occupation.begin(), current_occupation.end());
             for (int idx = 0; idx < shortage; idx++) {
                 relaxed_holiday_occupation += current_occupation[idx];
@@ -1455,18 +1390,22 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
     }
 
     // 将强制假期占用（秒）转换为与 get_lower_bound 一致的量纲，并乘上权重
-    // obj2 = ctrl.weight_obj_holiday * relaxed_holiday_occupation / 3600.0;
+    double obj = 0.0;
     if (processing.data_set.total_achievable_holiday_hours > 0.0) {
-        obj2 = ctrl.weight_obj_holiday * (relaxed_holiday_occupation / 3600.0) / processing.data_set.total_achievable_holiday_hours;
+        obj = ctrl.weight_obj_holiday * (relaxed_holiday_occupation / 3600.0) / processing.data_set.total_achievable_holiday_hours;
     }
+    return obj;
+}
 
+double BranchBound::BoundManager::lb_training(SingleNode& node, PreProcessing& processing, Control& ctrl) {
     // 目标3 规培效果 越大越好
     // 松弛解，所有未完成的规培班次都有规培生
+    double obj = 0.0;
     if (processing.data_set.total_training_efficiency > 0.0) {
         double total_efficiency = 0.0;
         for (auto& [k_job, v_job] : processing.data_set.jobs) {
             auto& job = node.job_map[k_job];
-            if (v_job.type != "D") {
+            if (v_job.layer_type != "D") {
                 continue;
             }
             if (job.status == 1) {
@@ -1481,12 +1420,10 @@ void BranchBound::BoundManager::get_lower_bound(SingleNode& node, PreProcessing&
                 total_efficiency += v_job.training_efficiency;
             }
         }
-        obj3 = ctrl.weight_obj_training * (1 - total_efficiency / processing.data_set.total_training_efficiency);
+        obj = ctrl.weight_obj_training * (1 - total_efficiency / processing.data_set.total_training_efficiency);
     }
-    node.partial_lower_bound = {obj1, obj2, obj3};
-    node.lower_bound = obj1 + obj2 + obj3;
+    return obj;
 }
-
 
 // 子问题入口负责预检查、当周求解及向主问题反馈结果。
 void BranchBound::SubSearching::subproblem_alg(SingleNode& node, PreProcessing& processing, Solution& solution, Control& ctrl) {
@@ -1500,12 +1437,11 @@ void BranchBound::SubSearching::subproblem_alg(SingleNode& node, PreProcessing& 
     if (!node.job_pool_week[week]["M"].empty()) {
         return;
     }
-    ++solution.benders_subproblem_calls;
+    ++solution.subproblem_calls;
     int result = subproblem_schedule(node, processing, solution, week, ctrl);
     // 只将穷尽失败反馈给主 DFS，超时沿用 searching_end 退出。
     if (result == 0) {
         node.benders_cut = 1;
-        node.benders_cut_week = 1;
     }
 }
 
@@ -1516,7 +1452,7 @@ int BranchBound::SubSearching::subproblem_schedule(SingleNode& node, PreProcessi
     SingleNode sub_node;
     NodeManager::node_copy(node, sub_node);
     original_node_generation(sub_node, processing, week, ctrl);
-    InitialSchedule::subproblem_prepare(sub_node, processing, ctrl);
+    // InitialSchedule::subproblem_prepare(sub_node, processing, ctrl);
     SubConflict conflict;
     int result = bb_searching(sub_node, solution, ctrl, processing, conflict);
     if (result == 1) {
@@ -1534,12 +1470,6 @@ int BranchBound::SubSearching::subproblem_schedule(SingleNode& node, PreProcessi
         subproblem_state_clear(sub_node);
         node = std::move(sub_node);
     }
-    else if (result == 0) {
-        solution.last_subproblem_conflict = std::move(conflict);
-    }
-    // 日志明确区分入口不可行与局部失败，不将超时作为不可行证据。
-    CommonUtils::print_local(std::format("[SubSearching] week={} result={} nodes={} empty_domains={}",
-                                         week, result, solution.subproblem_nodes, solution.subproblem_empty_domains), ctrl.print_on_branch_info);
     return result;
 }
 
@@ -1609,7 +1539,7 @@ void BranchBound::SubSearching::original_node_generation(SingleNode& node, PrePr
         for (const auto& id : tasks) {
             const auto& job_info = processing.data_set.jobs.at(id);
             auto& job = node.job_map.at(id);
-            if (job_info.label_type == "real") {
+            if (job_info.type_label == "real") {
                 node.sub_real_tasks.push_back(id);
                 // 按指引开关引用对应候选池，不复制或修改原池。
                 const auto& source = [&]() -> const std::vector<std::string>& {
@@ -1629,21 +1559,21 @@ void BranchBound::SubSearching::original_node_generation(SingleNode& node, PrePr
                 }
                 std::ranges::sort(base);
                 base.erase(std::unique(base.begin(), base.end()), base.end());
-                job.dynamic_resource_vec = base;
+                job.dynamic_resource_pool_vec = base;
                 // 已固定的真实指派纳入周池及同班次检查，本次搜索不重新指派。
                 if (!job.assigned_res_vec.empty()) {
                     node.sub_used[job_info.project_id].insert(job.assigned_res_vec.begin(), job.assigned_res_vec.end());
-                    if (job_info.type == "D") {
+                    if (job_info.layer_type == "D") {
                         for (const auto& doctor : job.assigned_res_vec) {
                             ++node.sub_daily_use[job_info.weekly_project_id][doctor];
                         }
                     }
                 }
-                if (job_info.type == "D") {
+                if (job_info.layer_type == "D") {
                     node.sub_weekly_slots[job_info.weekly_project_id];
                 }
             }
-            else if (job_info.type == "W") {
+            else if (job_info.layer_type == "W") {
                 for (int slot = 0; slot < job_info.resource_num; ++slot) {
                     node.sub_weekly_slots[job_info.weekly_project_id].push_back(id);
                 }
@@ -1655,16 +1585,6 @@ void BranchBound::SubSearching::original_node_generation(SingleNode& node, PrePr
     }
 }
 
-// 检查全局搜索预算，非正上限沿用主 DFS 的不限时约定。
-bool BranchBound::SubSearching::time_expired(Solution& solution, Control& ctrl) {
-    // 两种时间预算均以本次主搜索的起始时刻为准。
-    std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - ctrl.start_time;
-    if ((ctrl.max_searching_time > 0 && elapsed.count() >= ctrl.max_searching_time) ||
-        (ctrl.searching_time > 0 && elapsed.count() >= ctrl.searching_time && solution.solution_update_time > 0)) {
-        ctrl.searching_end = true;
-    }
-    return ctrl.searching_end;
-}
 
 // 全局最小动态池优先，同池任务数量作为平局优先级。
 std::string BranchBound::SubSearching::job_sequence_adjust(const SingleNode& node, PreProcessing& processing) {
@@ -1673,7 +1593,7 @@ std::string BranchBound::SubSearching::job_sequence_adjust(const SingleNode& nod
     for (const auto& id : node.sub_real_tasks) {
         const auto& job = node.job_map.at(id);
         if (job.assigned_res_vec.empty()) {
-            ++frequencies[job.dynamic_resource_vec];
+            ++frequencies[job.dynamic_resource_pool_vec];
         }
     }
     std::string selected;
@@ -1683,19 +1603,19 @@ std::string BranchBound::SubSearching::job_sequence_adjust(const SingleNode& nod
             continue;
         }
         const auto& job_info = processing.data_set.jobs.at(id);
-        const auto& pool = job.dynamic_resource_vec;
+        const auto& pool = job.dynamic_resource_pool_vec;
         bool prefer = selected.empty();
         if (!selected.empty()) {
             const auto& previous = processing.data_set.jobs.at(selected);
-            const auto& old_pool = node.job_map.at(selected).dynamic_resource_vec;
+            const auto& old_pool = node.job_map.at(selected).dynamic_resource_pool_vec;
             if (pool.size() != old_pool.size()) {
                 prefer = pool.size() < old_pool.size();
             }
             else if (frequencies.at(pool) != frequencies.at(old_pool)) {
                 prefer = frequencies.at(pool) > frequencies.at(old_pool);
             }
-            else if (job_info.type != previous.type) {
-                prefer = job_info.type == "W";
+            else if (job_info.layer_type != previous.layer_type) {
+                prefer = job_info.layer_type == "W";
             }
             else {
                 prefer = id < selected;
@@ -1714,7 +1634,7 @@ std::vector<BranchBound::SingleBranch> BranchBound::SubSearching::branch_generat
     // 分支显式携带任务编号，不修改主问题的任务游标。
     const auto& job_info = processing.data_set.jobs.at(task);
     std::vector<SingleBranch> branches;
-    for (const auto& doctor : node.job_map.at(task).dynamic_resource_vec) {
+    for (const auto& doctor : node.job_map.at(task).dynamic_resource_pool_vec) {
         SingleBranch branch;
         branch.x_id = task;
         branch.y_id_vec = {doctor};
@@ -1735,7 +1655,7 @@ void BranchBound::SubSearching::branch_sort(const SingleNode& node, std::vector<
         bool left_reuse = false;
         bool right_reuse = false;
         const auto used = node.sub_daily_use.find(job_info.weekly_project_id);
-        if (job_info.type == "D" && used != node.sub_daily_use.end()) {
+        if (job_info.layer_type == "D" && used != node.sub_daily_use.end()) {
             left_reuse = used->second.contains(left_doctor);
             right_reuse = used->second.contains(right_doctor);
         }
@@ -1766,7 +1686,7 @@ BranchBound::SingleNode BranchBound::SubSearching::sub_node_generation(
     job.status = 1;
     child.sub_used[job_info.project_id].insert(doctor);
     child.sub_path.emplace_back(task, doctor);
-    if (job_info.type == "D") {
+    if (job_info.layer_type == "D") {
         ++child.sub_daily_use[job_info.weekly_project_id][doctor];
     }
     // 共用实际占用计算，不执行月任务池的移除及候选入池操作。
@@ -1778,10 +1698,6 @@ BranchBound::SingleNode BranchBound::SubSearching::sub_node_generation(
 bool BranchBound::SubSearching::augment(const std::string& doctor,
                                         const std::map<std::string, std::vector<size_t>>& edges, std::vector<std::string>& owner,
                                         std::vector<bool>& visited, Solution& solution, Control& ctrl) {
-    // 超时中断匹配，调用方将结果转换为未判定。
-    if (time_expired(solution, ctrl)) {
-        return false;
-    }
     const auto found = edges.find(doctor);
     if (found == edges.end()) {
         return false;
@@ -1944,34 +1860,27 @@ void BranchBound::SubSearching::merge_conflict(SubConflict& target, const SubCon
 int BranchBound::SubSearching::bb_searching(SingleNode& node, Solution& solution, Control& ctrl,
                                             PreProcessing& processing, SubConflict& conflict) {
     // 前向检查先发现便宜的空池失败，再执行周层技能匹配。
-    if (time_expired(solution, ctrl)) {
+    if (CommonUtils::time_expired(ctrl)) {
         return -1;
     }
-    ++solution.subproblem_nodes;
     if (!NodeManager::resource_pool_adjust(node, processing, ctrl, true)) {
-        if (time_expired(solution, ctrl)) {
-            return -1;
-        }
-        ++solution.subproblem_empty_domains;
-        solution.last_subproblem_blocker = conflict;
         return 0;
     }
     if (!complete_weekly_pools(node, conflict, processing, solution, ctrl)) {
         if (ctrl.searching_end) {
             return -1;
         }
-        solution.last_subproblem_blocker = conflict;
         return 0;
     }
     std::string task = job_sequence_adjust(node, processing);
     if (task.empty()) {
         return 1;
     }
-    const auto& pool = node.job_map.at(task).dynamic_resource_vec;
+    const auto& pool = node.job_map.at(task).dynamic_resource_pool_vec;
     // 统一使用分支结构，保持原来的全部候选与排序顺序。
     std::vector<SingleBranch> sub_branches = branch_generation(node, task, processing);
     branch_sort(node, sub_branches, processing);
-    InitialSchedule::branch_adjust(node, sub_branches, task, processing, ctrl);
+    // InitialSchedule::branch_adjust(node, sub_branches, task, processing, ctrl);
     conflict = SubConflict{};
     conflict.week = node.sub_week;
     conflict.reason = "branches_exhausted";
@@ -1983,9 +1892,6 @@ int BranchBound::SubSearching::bb_searching(SingleNode& node, Solution& solution
         }
     }
     for (const auto& branch : sub_branches) {
-        if (time_expired(solution, ctrl)) {
-            return -1;
-        }
         SingleNode child = sub_node_generation(node, branch, processing);
         SubConflict child_conflict;
         int result = bb_searching(child, solution, ctrl, processing, child_conflict);
@@ -2006,7 +1912,7 @@ int BranchBound::SubSearching::bb_searching(SingleNode& node, Solution& solution
 }
 
 
-std::vector<std::vector<int>> BranchBound::IntervalCalculator::intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied) {
+std::vector<std::vector<int>> BranchBound::CommonUtils::intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied) {
     int occ_begin = occupied[0];
     int occ_end = occupied[1];
     std::vector<std::vector<int>> remaining; // 扣除后剩余的月可用时段
@@ -2069,4 +1975,18 @@ int BranchBound::CommonUtils::calculate_overlap_interval(const std::vector<int>&
         }
     }
     return total_overlap_duration;
+}
+
+bool BranchBound::CommonUtils::time_expired(Control& ctrl) {
+    // 不使用 searching_time，避免首个实班次方案受完整解的软停止条件影响。
+    if (ctrl.searching_end) {
+        return true;
+    }
+    if (ctrl.max_searching_time > 0) {
+        std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - ctrl.start_time;
+        if (elapsed.count() >= ctrl.max_searching_time) {
+            ctrl.searching_end = true;
+        }
+    }
+    return ctrl.searching_end;
 }

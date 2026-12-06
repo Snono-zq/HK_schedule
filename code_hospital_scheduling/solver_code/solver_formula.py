@@ -1428,24 +1428,21 @@ def save_all_results(m, X, shifts, doctors, config, case_name):
     out_dir = config.get("output_dir", RESULT_DIR)
     os.makedirs(out_dir, exist_ok=True)
 
-    applied = m._special_constraints_applied
-    suffix = special_constraints_suffix(applied)
-
     # 1. schedule_match
     df_match = generate_schedule_match(m, X, shifts, doctors)
-    match_path = os.path.join(out_dir, f"{case_name}_schedule_match_{suffix}.csv")
+    match_path = os.path.join(out_dir, f"{case_name}_schedule_match.csv")
     df_match.to_csv(match_path, index=False, encoding="utf-8-sig")
 
     # 2. schedule_data
     df_data = generate_schedule_data(df_match)
     if not df_data.empty:
-        data_path = os.path.join(out_dir, f"{case_name}_schedule_data_{suffix}.csv")
+        data_path = os.path.join(out_dir, f"{case_name}_schedule_data.csv")
         df_data.to_csv(data_path, index=False, encoding="utf-8-sig")
 
     # 3. schedule_shift
     df_shift = generate_schedule_shift(df_match, shifts)
     if not df_shift.empty:
-        shift_path = os.path.join(out_dir, f"{case_name}_schedule_shift_{suffix}.csv")
+        shift_path = os.path.join(out_dir, f"{case_name}_schedule_shift.csv")
         df_shift.to_csv(shift_path, index=False, encoding="utf-8-sig")
 
     # 4. summary
@@ -1459,7 +1456,6 @@ def save_all_results(m, X, shifts, doctors, config, case_name):
     summary = {
         "case": case_name,
         "special_constraints_enabled": m._special_constraints_enabled,
-        "special_constraints_applied": applied,
         "time_limit": m.Params.TimeLimit,
         "mip_gap_target": m.Params.MIPGap,
         "seed": m.Params.Seed,
@@ -1662,7 +1658,7 @@ def build_formula_model(doctors, shifts, matches, rules, config, *,
     return model, X
 
 
-def run_single_case(name, base_config, *, enable_special_constraints=True):
+def run_single_case(name, base_config):
     suffix = "" if name == "full" else f"_{name}"
     # 两端共用正式算例目录，避免迁移后继续读取其他目录的旧输入。
     input_dir = Path(__file__).resolve().parents[1] / "python_code" / "example_data"
@@ -1680,11 +1676,8 @@ def run_single_case(name, base_config, *, enable_special_constraints=True):
     doctors = parse_physicians(physician_rows)
     shifts = parse_shifts(shift_rows)
     matches = precompute_matches(doctors, shifts)
-    rules = load_rules(config) if enable_special_constraints else []
-    model, X = build_formula_model(
-        doctors, shifts, matches, rules, config,
-        enable_special_constraints=enable_special_constraints,
-    )
+    rules = load_rules(config)
+    model, X = build_formula_model(doctors, shifts, matches, rules, config)
     with model:
         return save_all_results(model, X, shifts, doctors, config, name)
 
@@ -1813,33 +1806,19 @@ def main(cases=None):
         "w_training": 0.1,
     }
     # 默认执行正式目录中本轮已更新的规模，其他规模须先重新生成输入。
-    enable_special_constraints = False
-    # enable_special_constraints = True
-    summaries = []
-    for name in args.cases or cases or ["N100"]:
+    summaries = pd.DataFrame()
+    for name in cases:
         print(f"\n=== 运行算例: {name} ===")
-        summary = run_single_case(
-            name, config, enable_special_constraints=enable_special_constraints,
-        )
-        summaries.append(summary)
-    all_cases = pd.concat(summaries, ignore_index=True)
-    for applied, group in all_cases.groupby("special_constraints_applied"):
-        suffix = special_constraints_suffix(applied)
-        group.to_csv(
-            config["output_dir"] / f"all_cases_summary_{suffix}.csv",
-            index=False, encoding="utf-8-sig",
-        )
+        summary = run_single_case(name, config)
+        summaries = pd.concat([summaries, summary])
 
-    return all_cases
+    summaries.to_csv(f"{config['output_dir']}/summary.csv", index=False, encoding="utf-8-sig")
+
+    return
 
 
 if __name__ == "__main__":
-    # main(["N50","N100","N200","N500"])
-    main(["N500"])
+    main(["N50","N100","N200"])
+    # main(["N50"])
     # 单独绘图
     # plot_schedule_gantt(100)
-    # for case in summaries.to_dict('records'):
-    #     if case['assigned_count'] > 0:
-    #         plot_schedule_gantt(
-    #             case['case'], enable_special_constraints=case['special_constraints_applied'],
-    #         )

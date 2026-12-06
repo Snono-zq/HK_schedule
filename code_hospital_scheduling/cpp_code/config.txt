@@ -1,18 +1,17 @@
 // file path and name
 csv_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/python_code/example_data/
 schedule_path=C:/AA_academia/A_hk_hospital/code_hospital_scheduling/solver_code/result/
-example_size=200
+example_size=100
 
 // schedule mode
 guide_on=0
-initial_on=0
 
 // helper functions related
 print_on_branch_info=0
 
 // time related
 searching_time=1
-max_searching_time=20
+max_searching_time=5
 random_seed=1
 
 // strategies related (DR)

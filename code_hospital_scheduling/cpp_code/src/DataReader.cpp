@@ -44,7 +44,7 @@ void DataReader::read_config_from_txt() {
                     data_set.file_name["shift"] = std::format("shift_N{}.csv", std::stoi(value));
                     data_set.file_name["physician"] = std::format("physician_N{}.csv", std::stoi(value));
                     data_set.file_name["rules"] = std::format("rules_N{}.csv", std::stoi(value));
-                    data_set.file_name["schedule"] = std::format("N{}_schedule_match_rules_off.csv", std::stoi(value));
+                    data_set.file_name["schedule"] = std::format("N{}_schedule_match.csv", std::stoi(value));
                 }
             }
         }

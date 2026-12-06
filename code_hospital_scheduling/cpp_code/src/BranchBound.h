@@ -43,12 +43,17 @@ public:
 
     class JobDecision {
     public:
-        int index = 0;
-        std::string id;
+        int index = 0; // 对应 PreProcessing::Job 的数字编号。
+        std::string id; // 对应拆分任务的唯一编号(COORD_20260401_role:Third_line)。
 
-        int status = 0; // 0:未指派，1:已指派实际资源，2:指派虚拟资源
-        std::vector<std::string> assigned_res_vec = {};
-        std::vector<std::string> dynamic_resource_vec = {}; // 从静态池初始化，保存当前节点筛选后的候选医生。
+        int status = 0; // 任务完成状态，0 为未完成，1 为已完成，实任务和虚任务均使用 1。
+        std::vector<std::string> assigned_res_vec = {}; // 当前已选医生编号，实任务记录执行人员，虚任务记录供下层使用的人员。
+        std::vector<std::string> dynamic_resource_pool_vec = {}; // 当前候选医生编号列表，由静态池初始化，随搜索筛选和排序。
+
+        std::map<std::string, int> dynamic_resource_num_map = {}; // 原始班次按 skill_label 记录当前实际占用的需求人数{"role:Third_line", 1}
+        map_vec dynamic_assigned_res_map = {}; // 原始班次按 skill_label 记录当前实际占用的资源id
+
+
     };
 
     class ProjectDecision {
@@ -63,57 +68,55 @@ public:
 
     class ResourceDecision {
     public:
-        int index = 0;
-        std::string id;
+        int index = 0; // 对应 PreProcessing::Resource 的数字编号，用于候选排序。
+        std::string id; // 医生唯一编号，与静态资源表中的 id 一致(ChanShuFat)。
 
-        int covered_job_num = 0; // 时间窗能覆盖的任务数
+        int covered_job_num = 0; // 临时变量，记录医生被指派给某个月虚班次时，能覆盖其下属的子任务数量，仅作估计
 
-        double current_workload = 0.0;
-        double current_holiday_occupation = 0.0;
+        double current_workload = 0.0; // 该医生在当前节点已承担实任务的累计工作负荷。
+        double current_holiday_occupation = 0.0; // 该医生已承担实任务占用的休假秒数(3600 表示占用 1 小时)。
 
-        duo_vec job_record = {}; // 每条记录为 {执行任务ID, 班次内身份MP/PP/SP}。
-        duo_map_vec job_record_by_date = {}; // 第一层索引是日期，第二层索引是 "full check"/"partial check"
+        duo_vec job_record = {}; // 已承担实任务的记录，每项保存任务编号和职责类别({"CR1_20260401_identity:Core_Member", "PP"})。
+        duo_map_vec job_record_by_date = {}; // 按日期和检查类别保存任务编号，当前只写入 full_check(["20260401"]["full_check"] 为当日实任务列表)。
 
-        std::vector<std::vector<int>> dynamic_intervals = {}; // 可用的时间窗
+        std::vector<std::vector<int>> dynamic_intervals = {}; // 扣除已指派实任务后的剩余可用时间窗，沿用静态池的秒数基准({{0, 3600}, {7200, 32400}})。
     };
 
     class SingleNode {
     public:
-        int benders_cut = 0; // 节点是否被逻辑benders剪枝
-        int benders_cut_week = 0; // 节点是否被逻辑benders剪枝
-        int benders_cut_day = 0; // 节点是否被逻辑benders剪枝
+        int benders_cut = 0; // 节点不可行标记，0 为未标记，1 为候选不足或子问题失败等原因导致无法继续。
 
         double upper_bound = 0;
-        double lower_bound = 0;
+        double lower_bound = 0; // 当前节点的目标下界，用于剪枝，完整排程时作为该方案的目标值。
 
-        std::vector<double> partial_lower_bound = {};
+        std::vector<double> partial_lower_bound = {}; // 下界的三个加权分项，依次为工作负荷不均衡、假期占用和培训损失。
 
-        std::string current_job; // 当前节点处理的任务索引
-        std::string node_type; // 当前节点类型 root/leaf
+        std::string current_job; // 主 DFS 当前处理的月层拆分任务编号，子 DFS 不覆盖它。
+        std::string node_type; // 主搜索节点标记，初始化为 root，月任务池清空后设为 leaf，中间节点沿用父节点标记。
 
-        std::vector<std::string> job_pool = {}; // 当前节点未完成的任务池
-        std::vector<std::string> resource_pool = {}; // 当前节点可用的任务资源池
+        std::vector<std::string> job_pool = {}; // 主 DFS 尚未完成的月层拆分任务编号列表，首项为下一项待处理任务。
 
-        duo_map_vec job_pool_week; // 当前节点未完成的任务池按周分类
-        duo_map_vec res_pool_week; // 当前节点可用的任务资源池按周分类
+        duo_map_vec job_pool_week; // 按周号和层级保存任务编号，主搜索完成月任务后将其移除(["1"]["M"] 为第 1 周剩余月任务)。
+        duo_map_vec res_pool_week; // 按周号保存下层医生池，W 来自月虚任务，D 来自已完成的周虚任务(["1"]["W"])。
 
-        map_vec job_pool_by_class; // 当前节点未完成任务按拆分前所属类别分类（DC_0401_identity:first_line,DC_0401_identity:second_line同属DC_0401类）
-        map_vec res_pool_by_class; // 当前节点可用的任务资源池按所属的月任务分类
+        map_vec job_pool_by_class; // 按原月班次实例归组的未完成拆分任务，用于判断该实例是否已排完(DC_20260401 对应其剩余拆分任务)。
+        map_vec res_pool_by_class; // 按月班次实例汇总虚任务登记的医生，供下层任务使用(DC_20260401 对应该月班次的 PP、SP 医生)。
 
 
         // 子 DFS 的入口上下文与分支状态，均随节点复制，提交主问题前清理。
-        std::string sub_week;
-        std::vector<std::string> sub_real_tasks;
-        map_vec sub_base_pools; // 静态候选与入口月池交集，递归中只读。
-        map_vec sub_weekly_slots; // 周虚职责名额，重复任务编号代表多个名额。
-        map_vec sub_fixed_virtual; // 仅记录入口已固定的虚职责。
-        std::map<std::string, std::set<std::string>> sub_used; // 同一原班次的实职责已用医生。
-        std::map<std::string, std::map<std::string, int>> sub_daily_use; // 各周池内医生的日实职责次数。
-        std::vector<std::pair<std::string, std::string>> sub_path; // 本次入口新增决策，位置加一为深度。
+        std::string sub_week; // 本次子 DFS 求解的周号，与 Job::week_id 一致("1" 表示第 1 周)。
+        std::vector<std::string> sub_real_tasks; // 本次子 DFS 涉及的周、日实任务编号，包含入口时已经指派的任务。
+        map_vec sub_base_pools; // 各实任务与入口月池取交集后的候选医生，指引模式限于指定人员，子搜索中保持不变。
+        map_vec sub_weekly_slots; // 按周班次实例保存周虚任务名额，同一任务编号出现两次表示需要 2 名医生。
+        map_vec sub_fixed_virtual; // 子搜索入口已固定的周虚任务及其医生列表，匹配时不能换人。
+        std::map<std::string, std::set<std::string>> sub_used; // 按原班次实例记录实任务已用医生，防止同一班次的多个职责重复选人。
+        std::map<std::string, std::map<std::string, int>> sub_daily_use; // 按周班次实例和医生编号统计日实任务次数，用于周池匹配和优先复用(某医生承担 2 个日任务则计为 2)。
+        std::vector<std::pair<std::string, std::string>> sub_path; // 本次子 DFS 新增的指派顺序，每项为任务编号和医生编号，第一项的决策深度为 1。
 
-        std::map<std::string, JobDecision> job_map = {};
-        std::map<std::string, ProjectDecision> project_map = {};
-        std::map<std::string, ResourceDecision> resource_map = {};
+        std::map<std::string, JobDecision> job_map = {}; // 拆分任务(DC_20260401_identity:Core_Member)决策，包括完成状态、已选医生和动态候选池。
+        std::map<std::string, JobDecision> original_job_map = {}; // 未拆分的任务(DC_20260401)对应的决策变量
+        std::map<std::string, ProjectDecision> project_map = {}; // 按项目编号保存项目决策，当前仅在根节点从 projects 初始化。
+        std::map<std::string, ResourceDecision> resource_map = {}; // 按医生编号保存资源决策，包括累计负荷、任务记录和剩余时间窗。
     };
 
     class SingleBranch {
@@ -150,54 +153,41 @@ public:
         // 算法性能记录
         int solution_count = 0; // 找到的可行解数量
         int solution_update_time = 0; // 解更新次数
-        double total_time_seconds = 0.0; // 总运行时间
         int total_nodes = 0; // 搜索树总节点数
-
         int pruned_by_bound = 0; // 界剪枝次数，依托bb常规的上下界
         int pruned_by_infeasibility = 0; // 不可行剪枝次数，依托逻辑benders割
+        int subproblem_calls = 0; // 子问题调用次数
 
         double optimality_gap_percent = 100.0; // 最优性间隙 (%)
-        int benders_subproblem_calls = 0; // 子问题调用次数
-        size_t subproblem_nodes = 0; // 子 DFS 访问的节点数。
-        size_t subproblem_empty_domains = 0; // 前向检查发现空池的次数。
-        SubConflict last_subproblem_conflict; // 最近一次已证明不可行的入口冲突，不包含超时结果。
-        SubConflict last_subproblem_blocker; // 最近一次局部失败的候选排除证据，不能视为整周不可行。
+        double total_time_seconds = 0.0; // 总运行时间
 
-        static Solution initialization(SingleNode& root_node, SingleNode& feasible_node);
-        static void get_final_solution(Solution& original_solution, Solution& final_solution, Control& ctrl);
     };
-
 
     Solution bb_solution; // 搜索最终的结果记录
 
     // 主接口函数
     void main_branch_bound(PreProcessing& processing, DataReader& reader);
-    // 搜索框架主函数
-    SingleNode bb_searching(SingleNode& current_node, Solution& solution, Control& ctrl, PreProcessing& processing);
 
     // 构建完整初始解
     class InitialSchedule {
     public:
         // 构建实班次并补全虚班次，指引验证成功后保存完整初始解。
         static SingleNode main_initial_schedule(const SingleNode& root_node, PreProcessing& processing, Control& ctrl);
+        // 获取下一个待作业任务
+        static void get_next_job(SingleNode& node, PreProcessing& processing);
+        // 资源使用顺序排序
+        static void dynamic_resource_sorted(SingleNode& node, PreProcessing& processing, Control& ctrl);
+        // 遍历资源池
+        static std::string enumerate_resource(std::vector<SingleNode>& current_nodes, PreProcessing& processing, size_t position, std::vector<size_t>& next_doctor);
         // 按虚任务自身技能补足月层名额，保留实任务确定的登记身份，失败不修改输入节点。
         static bool virtual_job_assign(SingleNode& node, PreProcessing& processing, Control& ctrl);
-        // 读取初始解分支控制参数，缺省关闭分支引导。
-        static void configure(Control& ctrl, DataReader& reader);
-        // 排序和筛选之后恢复初始解分支，模式 2 对固定任务仅保留该分支。
-        static void branch_adjust(const SingleNode& node, std::vector<SingleBranch>& branches,
-                                  const std::string& task, PreProcessing& processing, Control& ctrl);
-        // 为模式 2 固定组内的周虚职责，子 DFS 不得重新匹配这些指派。
-        static void subproblem_prepare(SingleNode& node, PreProcessing& processing, Control& ctrl);
-
-
-        // 初始解阶段只使用全局最大时限，不使用已有完整解的软时限。
-        static bool time_expired(Control& ctrl);
     };
 
     // 分支管理相关函数
     class BranchManager {
     public:
+        // 搜索框架主函数
+        static SingleNode bb_searching(SingleNode& current_node, Solution& solution, Control& ctrl, PreProcessing& processing);
         // 生成分支主函数
         static std::vector<SingleBranch> branch_generation(SingleNode& current_node, PreProcessing& processing, Control& ctrl);
         // 时间窗可行性检验
@@ -235,6 +225,10 @@ public:
     public:
         // 检验当前节点是否到达叶子节点，是否要更新最优解
         static bool check_solution(SingleNode& current_node, Solution& solution);
+        // 解初始化
+        static Solution initialization(SingleNode& root_node, SingleNode& feasible_node);
+        // 最终解提取
+        static void get_final_solution(Solution& original_solution, Solution& final_solution, Control& ctrl);
     };
 
     // 上下界管理器
@@ -242,6 +236,9 @@ public:
     public:
         // 计算某个节点的松弛下界
         static void get_lower_bound(SingleNode& node, PreProcessing& processing, Control& ctrl);
+        static double lb_workload(SingleNode& node, PreProcessing& processing, Control& ctrl);
+        static double lb_holiday(SingleNode& node, PreProcessing& processing, Control& ctrl);
+        static double lb_training(SingleNode& node, PreProcessing& processing, Control& ctrl);
     };
 
     // 子问题静态搜索函数集合，不实例化搜索器，节点状态统一由 SingleNode 持有。
@@ -259,8 +256,6 @@ public:
                                              const std::string& week, Control& ctrl);
         // 清理本次子搜索辅助属性，不改变已完成的任务和资源决策。
         static void subproblem_state_clear(SingleNode& node);
-        // 检查全局预算，超时只能返回未判定。
-        static bool time_expired(Solution& solution, Control& ctrl);
         // 最小动态池优先，返回子任务编号而不覆盖主问题 current_job。
         static std::string job_sequence_adjust(const SingleNode& node, PreProcessing& processing);
         // 每名候选医生对应一个 SingleBranch，不截断子问题候选。
@@ -292,20 +287,18 @@ public:
                                 PreProcessing& processing, SubConflict& conflict);
     };
 
-    // 集合运算的部分
-    class IntervalCalculator {
-    public:
-        // 集合扣减,包含全扣减与仅交集段扣减
-        static std::vector<std::vector<int>> intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied);
-    };
 
     // 通用功能函数
     class CommonUtils {
     public:
         // 打印功能
-        static void print_local(const std::string& str, int print_on);
+        static void print_local(const std::string& str, int print_on=1);
         // 计算任务区间与一组时间窗的交集，返回代表交集总时长的区间 [0, total_duration]
         static int calculate_overlap_interval(const std::vector<int>& task_interval, std::vector<std::vector<int>>& time_windows);
+        // 集合扣减,包含全扣减与仅交集段扣减
+        static std::vector<std::vector<int>> intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied);
+        // 时间判断
+        static bool time_expired(Control& ctrl);
     };
 };
 

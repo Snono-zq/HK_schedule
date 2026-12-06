@@ -45,7 +45,7 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
         // 记录原始任务信息
         Job original_single_job;
         original_single_job.id = row.at("id");
-        original_single_job.type = row.at("type");
+        original_single_job.layer_type = row.at("type");
         data_set.original_jobs[original_single_job.id] = original_single_job;
 
         // 记录拆分后的任务信息
@@ -58,9 +58,9 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             original_single_job.resource_info_vec.emplace_back(info_tmp);
 
             Job single_job;
-
             // 唯一标识
             single_job.id = std::format("{}_{}", row.at("id"), label);
+            single_job.skill_label = label;
             original_single_job.job_class.emplace_back(single_job.id);
             single_job.index = index;
 
@@ -78,17 +78,19 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             single_job.resource_num = CommonUtils::string_to_int(num_item, "res_num");
             single_job.resource_label = label_item;
 
+            original_single_job.resource_num_map[single_job.skill_label] = single_job.resource_num;
+
             // 设置基础属性
             single_job.project_id = row.at("id");
             single_job.monthly_project_id = row.at("monthly_project_id");
             single_job.weekly_project_id = row.at("weekly_project_id");
-            single_job.type = row.at("type");
+            single_job.layer_type = row.at("type");
             // 实职责占用医生时间，其他职责仅登记人员池。
-            single_job.label_type = "virtual";
-            if ((single_job.type == "M" && single_job.resource_label == "MP") ||
-                (single_job.type == "W" && single_job.resource_label == "PP") ||
-                (single_job.type == "D" && single_job.resource_label == "SP")) {
-                single_job.label_type = "real";
+            single_job.type_label = "virtual";
+            if ((single_job.layer_type == "M" && single_job.resource_label == "MP") ||
+                (single_job.layer_type == "W" && single_job.resource_label == "PP") ||
+                (single_job.layer_type == "D" && single_job.resource_label == "SP")) {
+                single_job.type_label = "real";
             }
             single_job.duty_model = row.at("duty_model");
             single_job.begin_time_str = row.at("begin_time");
@@ -184,6 +186,9 @@ void PreProcessing::AdvancedPreprocessing::job_resource_analysis(DataSet& data_s
                 v_job.resource_pool_vec.emplace_back(k_res);
             }
         }
+        // 更新原始任务的资源池、
+        auto& original_job = data_set.original_jobs[v_job.monthly_project_id];
+        original_job.resource_pool_map[v_job.skill_label] = v_job.resource_pool_vec;
         // 更新最小、最大的资源池数量
         int current_size = static_cast<int>(v_job.resource_pool_vec.size());
 
@@ -207,12 +212,12 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     double total_training_efficiency = 0.0;
     // 第一遍：按类型和日期归类，并构建 job_dict 的月、周层级
     for (auto& [k_job, v_job] : jobs) {
-        if (v_job.label_type == "real") {
+        if (v_job.type_label == "real") {
             data_set.real_job.emplace_back(k_job);
         }
-        data_set.job_week[v_job.week_id][v_job.type].emplace_back(k_job);
+        data_set.job_week[v_job.week_id][v_job.layer_type].emplace_back(k_job);
         auto date = v_job.date_time_str;
-        if (v_job.type == "M") {
+        if (v_job.layer_type == "M") {
             data_set.monthly_job_class[v_job.project_id].push_back(k_job);
             data_set.monthly_job_date[date].push_back(k_job);
             data_set.monthly_job.push_back(k_job);
@@ -221,7 +226,7 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
                 data_set.total_workload += v_job.workload * v_job.resource_num;
             }
         }
-        else if (v_job.type == "W") {
+        else if (v_job.layer_type == "W") {
             if (v_job.resource_label == "PP") {
                 data_set.job_structure[v_job.monthly_project_id].emplace_back(k_job);
             }
@@ -230,7 +235,7 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
             data_set.weekly_job.push_back(k_job);
             std::string month_id;
             for (auto& [k_job1, v_job1] : jobs) {
-                if (v_job1.type == "M" && v_job1.project_id == v_job.monthly_project_id) {
+                if (v_job1.layer_type == "M" && v_job1.project_id == v_job.monthly_project_id) {
                     month_id = v_job1.id;
                     break;
                 }
@@ -242,7 +247,7 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
                 data_set.total_workload += v_job.workload * v_job.resource_num;
             }
         }
-        else if (v_job.type == "D") {
+        else if (v_job.layer_type == "D") {
             if (v_job.resource_label == "SP") {
                 data_set.job_structure[v_job.monthly_project_id].emplace_back(k_job);
             }
@@ -259,7 +264,7 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     data_set.total_training_efficiency = total_training_efficiency;
     // 第二遍：处理日任务，插入到对应的周任务下
     for (auto& [k_job, v_job] : jobs) {
-        if (v_job.type != "D") {
+        if (v_job.layer_type != "D") {
             continue;
         }
         auto date = v_job.date_time_str;
@@ -268,10 +273,10 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
         std::string month_project_id;
 
         for (auto& [k_job1, v_job1] : jobs) {
-            if (v_job1.type == "W" && v_job1.project_id == v_job.weekly_project_id) {
+            if (v_job1.layer_type == "W" && v_job1.project_id == v_job.weekly_project_id) {
                 week_project_id = v_job1.id;
                 for (auto& [k_job2, v_job2] : jobs) {
-                    if (v_job2.type == "M" && v_job2.project_id == v_job.monthly_project_id) {
+                    if (v_job2.layer_type == "M" && v_job2.project_id == v_job.monthly_project_id) {
                         month_project_id = v_job2.id;
                         break;
                     }
@@ -314,8 +319,8 @@ void PreProcessing::AdvancedPreprocessing::job_analysis(DataSet& data_set) {
     data_set.monthly_job_comprehensive_ranking = data_set.monthly_job;
     std::ranges::sort(data_set.monthly_job_comprehensive_ranking, [&](const std::string& a, const std::string& b) {
         // 1. 先排所有实班次
-        if (jobs[a].label_type != jobs[b].label_type) {
-            if (jobs[a].label_type == "real") {
+        if (jobs[a].type_label != jobs[b].type_label) {
+            if (jobs[a].type_label == "real") {
                 return true;
             }
             return false;

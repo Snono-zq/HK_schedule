@@ -17,59 +17,63 @@ public:
     // 任务类
     class Job {
     public:
-        int index = 0; // 唯一数字索引
-        int begin_time_int = 0;
-        int end_time_int = 0;
-        int duration = 0;
-        int min_res_pool_size = 999; // 最小最大的资源池数量
-        int max_res_pool_size = 0;
-        int resource_num = 1; // 所需的资源数量，适用于拆分后任务
+        int index = 0; // 拆分任务按生成顺序从 1 开始的数字编号，用于任务排序和决策记录。
+        int begin_time_int = 0; // 开始时刻相对 20260401_080000 的秒数，不晚于基准时刻时记为 0(20260401_090000 对应 3600)。
+        int end_time_int = 0; // 结束时刻相对 20260401_080000 的秒数，不晚于基准时刻时记为 0。
+        int duration = 0; // 任务持续秒数，等于 end_time_int 减去 begin_time_int。
+        int min_res_pool_size = 999; // 静态候选池规模的最小记录值，初值 999 与实际池大小取较小值，用于任务排序。
+        int max_res_pool_size = 0; // 静态候选池规模的最大记录值，初值 0 与实际池大小取较大值。
+        int resource_num = 1; // 拆分任务所需医生人数，实任务用于实际指派，虚任务用于候选登记名额。
 
-        double skill_scarcity = 0.0; // 所需要技能的稀缺程度 = 需满足的标签种类数 - 满足的资源数/100
-        double workload = 0.0; // 班次的负荷
-        double training_efficiency = 0.0; // 班次的培训价值
+        double skill_scarcity = 0.0; // 任务排序分值，需求标签数减去最少标签持有计数除以 100，持有计数按 999 封顶(需求标签数为 2，最少标签持有计数为 10 时，分值为 1.90)。
+        double workload = 0.0; // 每名医生承担该实任务时累计的工作负荷值，来自输入 workload 字段。
+        double training_efficiency = 0.0; // 任务培训收益值，用于日任务排序及规培医生参与日任务时的培训目标计算。
 
-        std::string id; // 唯一字符串索引
-        std::string label; // 任务拆分后会得到的标签
-        std::string label_type; // real 为实任务，virtual 为虚任务，适用于拆分任务。
-        std::string project_id; // 拆分前的同层任务编号。
-        std::string monthly_project_id;
-        std::string weekly_project_id;
-        std::string type; // 月排班和周排班标识符（M/W）
-        std::string duty_model; // 连续值班和分散值班标识符（C/S）
-        std::string begin_time_str;
-        std::string end_time_str;
-        std::string date_time_str; // 班次所属的日期
-        std::string upper_job; // 上层班次
-        std::string week_id; // 属于第几周; // 上层班次
-        std::string resource_label; // 所需要的技能标签，适用于拆分后任务
+        std::string id; // 任务唯一字符串编号，原任务使用输入 id，拆分任务在原编号后拼接下划线和 skill_label(COORD_20260401_role:Third_line)。
+        std::string skill_label; // 拆分任务的完整技能需求字符串，保留标签维度前缀及斜杠分隔的组合要求(identity:first_line)。
+        std::string type_label; // 实虚属性，real 表示产生实际占用的任务，virtual 表示登记下层候选医生的任务。
+        std::string project_id; // 拆分前的同层班次实例编号，取自输入 id，用于归组并关联 original_jobs(DC_260401)。
+        std::string monthly_project_id; // 所属月层班次实例编号，月任务填写自身原实例编号，周日任务据此关联月层人员池(CR1_20260401 对应 DC_20260401)。
+        std::string weekly_project_id; // 所属周层班次实例编号，周任务填写自身原实例编号，日任务据此关联周层人员池，月任务为空(CR1_20260401 及其下属日任务均对应 CR1_20260401)。
+        std::string layer_type; // 排班层级，M 表示月任务，W 表示周任务，D 表示日任务。
+        std::string duty_model; // 记录拆分前全部同类班次(DC_260401,DC_260407，...)被指定的排班模式(DDP或CDP)
+        std::string begin_time_str; // 输入开始时间字符串，格式为 YYYYMMDD_HHMMSS。
+        std::string end_time_str; // 输入结束时间字符串，格式为 YYYYMMDD_HHMMSS。
+        std::string date_time_str; // 从开始时间提取的 YYYYMMDD 日期，用于任务按日归类及排程输出。
+        std::string upper_job; // 输入 upper_shift 保存的上层基础班次编号，区别于带日期的父班次实例编号(CR1_20260401 的上层基础班次为 DC，月层实例编号则为 DC_20260401)。
+        std::string week_id; // 排程周期内的周序号字符串，用于周任务池分类和子问题入口定位。
+        std::string resource_label; // 任务职责类别，MP 为管理职责，PP 为临床实施职责，SP 为支持职责。
 
-        std::vector<std::string> resource_skill; // 所需要的技能类型，适用于拆分后任务
-        std::vector<std::string> resource_pool_vec; // 静态资源池
-        std::vector<std::string> job_class; // 拆分后的全部任务id合集
+        // 拆分后的班次属性
+        std::vector<std::string> resource_skill; // 从 skill_label 提取并去掉维度前缀的标签值列表，候选医生须同时满足全部标签(role:Third_line 转为 {"Third_line"})。
+        std::vector<std::string> resource_pool_vec; // 满足全部需求标签的静态医生编号列表，预处理时仅筛选技能，供动态池初始化和重建。
 
-        duo_vec resource_info_vec = {}; // 所需要的技能类型，未拆分前的信息
+        // 原始班次属性
+        std::vector<std::string> job_class; // 原始班次实例拆分得到的全部任务编号，仅在 original_jobs 中填充(COORD_20260401 对应 {"COORD_20260401_position:Senior_Medical_Officer", "COORD_20260401_role:Third_line"})。
+        duo_vec resource_info_vec = {}; // 原始班次的需求项列表，每项依次保存完整技能字符串、人数数字串和职责类别(单项为 {"role:Third_line", "1", "PP"})。
+        std::map<std::string, int> resource_num_map = {}; // 原始班次按 skill_label 记录的需求人数，用于检查对应需求项的登记人数及剩余名额({"role:Third_line", 1} 表示该技能需求项需要 1 名医生)。
+        map_vec resource_pool_map = {}; // 原始班次每个标签对应的静态资源池
     };
 
     // 资源类
     class Resource {
     public:
-        int index = 0; // 唯一数字索引
-        std::string id; // 唯一字符串索引
+        int index = 0; // 医生按输入顺序从 1 开始的数字编号，用于决策记录及候选排序的平局处理。
+        std::string id; // 输入 id 字段中的医生唯一编号，用于候选池、指派记录和资源映射。
 
-        int scarcity = 0; // 资源拥有的最稀有的标签，其在所有资源中出现的次数，代表稀缺程度，数字越小越稀有
+        int scarcity = 0; // 医生所持标签中最小的资源列表计数，值越小表示拥有越稀缺的标签，用于分支筛选和排序(某医生两个标签的资源计数分别为 3 和 20，其 scarcity 为 3)。
 
-        std::vector<std::string> identity = {};
-        std::vector<std::string> role = {};
-        std::vector<std::string> title = {};
-        std::vector<std::string> position = {};
-        std::vector<std::string> department = {};
-        std::vector<std::string> all_tags = {};
+        std::vector<std::string> identity = {}; // 人员身份标签列表，由输入 identity 按斜杠拆分(Team_Leader、Core_Member)。
+        std::vector<std::string> role = {}; // 人员角色及值班线别标签列表，由输入 role 按斜杠拆分(Fifth_line、Fourth_line)。
+        std::vector<std::string> title = {}; // 专业职称标签列表，由输入 title 按斜杠拆分(Chief_Physician、Associate_Chief_Physician)。
+        std::vector<std::string> position = {}; // 任职岗位标签列表，由输入 position 按斜杠拆分(Consultant、Senior_Medical_Officer)。
+        std::vector<std::string> department = {}; // 科室及专业方向标签列表，由输入 department 按斜杠拆分。
+        std::vector<std::string> all_tags = {}; // 依次合并身份、角色、职称、岗位和科室标签，原始数据已避免重复，用于技能匹配和标签统计。
 
-        std::vector<std::vector<int>> intervals = {};
-        std::vector<std::string> interval_date = {};
-        std::vector<std::vector<int>> holiday_intervals = {};
-        std::vector<std::string> holiday_intervals_date = {};
+        std::vector<std::vector<int>> intervals = {}; // 输入 free_intervals 转换的静态可用时间窗，每项为起止秒数，基准为 20260401_080000({{0, 32400}} 表示 20260401 当天 08:00 至 17:00 可用)。
+        std::vector<std::string> interval_date = {}; // 由可用时间窗提取的 YYYYMMDD 日期列表，按日建立资源索引前另行去重。
+        std::vector<std::vector<int>> holiday_intervals = {}; // 输入 holiday_intervals 转换的休假时间窗，每项为同一基准下的起止秒数，用于计算假期占用。
+        std::vector<std::string> holiday_intervals_date = {}; // 由休假时间窗提取的 YYYYMMDD 日期列表，按日建立休假资源索引前另行去重。
     };
 
     // 类内数据
@@ -77,10 +81,11 @@ public:
     public:
         // 原始的一级信息，以及参数
         std::map<std::string, Project> projects;
-        std::map<std::string, Job> original_jobs; // 未拆分的多技能任务
-        std::map<std::string, Job> jobs; // 拆分后的单技能任务
-        std::map<std::string, Resource> resources;
+        std::map<std::string, Job> original_jobs; // 按原班次实例编号保存拆分前的需求及拆分任务列表(DC_20260401)。
+        std::map<std::string, Job> jobs; // 按拆分任务编号保存任务信息，每个任务对应一组技能需求(DC_20260401_role:Third_line)。
+        std::map<std::string, Resource> resources; // 按医生编号保存静态信息，包括人员标签、可用时间和休假时间。
 
+        // 遍历和输出排班使用的日期列表，格式为 YYYYMMDD，当前固定为 20260401 至 20260520。
         std::vector<std::string> scheduling_horizon = {
             "20260401", "20260402", "20260403", "20260404", "20260405",
             "20260406", "20260407", "20260408", "20260409", "20260410",
@@ -95,47 +100,47 @@ public:
         };
 
         // 任务和资源相关的统计后的二级信息
-        double total_training_efficiency = 0.0; // 本次任务的总训练收益
-        double total_workload = 0.0; // 本次任务的总负荷
-        double total_achievable_holiday_hours = 0.0; // 理论最大可占用假期时长（小时）
+        double total_training_efficiency = 0.0; // 全部日层拆分任务的培训收益之和，不乘需求人数，用于培训目标归一化。
+        double total_workload = 0.0; // 全部实任务的总工作负荷，逐项累加 workload 乘以 resource_num。
+        double total_achievable_holiday_hours = 0.0; // 假期目标的归一化基准，按各拆分任务需求人数选取最大的候选休假重叠时长后求和，单位小时。
 
         // 任务类
         // 全部任务
-        tri_map_vec job_dict; // 全任务的结构
-        map_vec job_structure; // 以月班次组id为索引，记录所有的下属实班次
-        duo_map_vec job_week; // 按照周分类后的任务id
-        std::vector<std::string> real_job = {};
+        tri_map_vec job_dict; // 按日期、月拆分任务、周拆分任务组织日任务列表，用于分层模拟排班(["20260401"][月任务编号][周任务编号])。
+        map_vec job_structure; // 按原月班次实例编号汇总下属周实任务和日实任务编号(DC_20260401 对应其下属 PP、SP 实任务)。
+        duo_map_vec job_week; // 按周号和层级保存全部拆分任务编号(["1"]["W"] 为第 1 周的周层任务)。
+        std::vector<std::string> real_job = {}; // 全部实任务编号，按静态候选人数从少到多排序，同人数时按编号排序，用于初始解搜索。
 
-        // 月度任务单独排序
-        std::vector<std::string> monthly_job_comprehensive_ranking = {}; // 综合评价的任务执行序列
-        std::vector<std::string> monthly_job_sorted_by_pool = {}; // 按照资源池大小排序
-        std::vector<std::string> daily_job_sorted_by_training = {}; // 按照规培的效果排序
+        // 按不同标准排序的任务编号
+        std::vector<std::string> monthly_job_comprehensive_ranking = {}; // 主搜索的月任务初始顺序，依次按实任务优先、日期升序、技能稀缺分值降序、数字编号升序排列。
+        std::vector<std::string> monthly_job_sorted_by_pool = {}; // 按 min_res_pool_size 从小到大排列的月层拆分任务编号。
+        std::vector<std::string> daily_job_sorted_by_training = {}; // 按 training_efficiency 从高到低排列的日层拆分任务编号。
 
-        std::vector<std::string> monthly_job = {}; // 任务集合
-        std::vector<std::string> weekly_job = {};
-        std::vector<std::string> daily_job = {};
+        std::vector<std::string> monthly_job = {}; // 全部月层拆分任务编号，包含实任务和虚任务。
+        std::vector<std::string> weekly_job = {}; // 全部周层拆分任务编号，包含实任务和虚任务。
+        std::vector<std::string> daily_job = {}; // 全部日层拆分任务编号。
 
-        std::vector<std::string> monthly_job_sorted_by_workload = {}; // 按照工作量排序
-        std::vector<std::string> weekly_job_sorted_by_workload = {};
-        std::vector<std::string> daily_job_sorted_by_workload = {};
+        std::vector<std::string> monthly_job_sorted_by_workload = {}; // 按单人工作负荷 workload 从高到低排列的月任务编号，用于下界计算。
+        std::vector<std::string> weekly_job_sorted_by_workload = {}; // 按单人工作负荷 workload 从高到低排列的周任务编号，用于下界计算。
+        std::vector<std::string> daily_job_sorted_by_workload = {}; // 按单人工作负荷 workload 从高到低排列的日任务编号，用于下界计算。
 
-        std::vector<std::string> monthly_job_sorted_by_scarcity = {}; // 按技能紧缺程度排序
-        std::vector<std::string> weekly_job_sorted_by_scarcity = {};
-        std::vector<std::string> daily_job_sorted_by_scarcity = {};
+        std::vector<std::string> monthly_job_sorted_by_scarcity = {}; // 按 skill_scarcity 分值从高到低排列的月层拆分任务编号。
+        std::vector<std::string> weekly_job_sorted_by_scarcity = {}; // 按 skill_scarcity 分值从高到低排列的周层拆分任务编号。
+        std::vector<std::string> daily_job_sorted_by_scarcity = {}; // 按 skill_scarcity 分值从高到低排列的日层拆分任务编号。
 
-        map_vec monthly_job_date; // 按照日期分类后的任务id
-        map_vec monthly_job_class; // 按照未拆分的所属组别分类
-        map_vec weekly_job_date;
-        map_vec daily_job_date;
+        map_vec monthly_job_date; // 按开始日期归组的月层拆分任务编号(["20260401"] 为当天开始的月任务)。
+        map_vec monthly_job_class; // 按原月班次实例归组的全部拆分任务编号(DC_20260401 对应该实例的各技能需求任务)。
+        map_vec weekly_job_date; // 按开始日期归组的周层拆分任务编号。
+        map_vec daily_job_date; // 按开始日期归组的日层拆分任务编号。
 
         // 资源类
-        std::vector<std::string> STR_vec = {}; // 规培生名单
+        std::vector<std::string> STR_vec = {}; // 具有 Resident_(Standardized_Training) 标签的医生编号列表，用于识别规培医生。
 
-        map_vec resource_date_structure; // 按照日期分类
-        map_vec resource_holiday_date_structure; // 按照休假日期分类
-        map_vec resource_skill_structure; // 按照技能分类
+        map_vec resource_date_structure; // 按可用日期归组的医生编号，同一日期内不重复(["20260401"] 为该日有可用时间的医生)。
+        map_vec resource_holiday_date_structure; // 按休假日期归组的医生编号，同一日期内不重复，不表示全天休假。
+        map_vec resource_skill_structure; // 按单个标签值归组的医生编号列表(["Third_line"] 为具有该标签的医生，不带 role 前缀)。
 
-        std::map<std::string, int> skill_holder_count; // 按照所掌握的技能统计资源数量
+        std::map<std::string, int> skill_holder_count; // 各标签在医生 all_tags 中的出现次数，用于稀缺度计算及稀缺技能保护(["Third_line"] 为该标签的计数)。
     };
 
     DataSet data_set;
