@@ -1,0 +1,35 @@
+﻿rule_id,rule_type,target_shift,target_tag_or_physician,associate_shift,value_param,is_enforced,period,slot_role,rank_measure,target_layer
+Association_001,Association,COORD,,COORD_A,,1,,,,M
+Association_002,Association,NC,,NC_A,,1,,,,M
+DutyPattern_001,DutyPattern,COORD,,,CDP,1,,MP,,M
+DutyPattern_002,DutyPattern,COORD_A,,,CDP,1,,MP,,M
+DutyPattern_003,DutyPattern,LS2,,,DDP,1,,MP,,M
+DutyPattern_004,DutyPattern,LS1,,,DDP,1,,MP,,M
+Mandatory_001,Mandatory,ACP_ON_20260401,FeiShoujun,,,1,,MP,,M
+Mandatory_002,Mandatory,AC_ON_20260407,FeiShoujun,,,1,,MP,,M
+Mandatory_003,Mandatory,CARD_ON_WE_20260412,ChanYauWai,,,1,,MP,,M
+Mandatory_004,Mandatory,CARD_ON_WE_20260418,XuXuebing,,,1,,MP,,M
+Mandatory_005,Mandatory,CON_ON_20260423,WangXiaolei,,,1,,MP,,M
+Mandatory_006,Mandatory,COORD_20260429,JianChaojun,,,1,,MP,,M
+Mandatory_007,Mandatory,COORD_A_20260504,Xijiao,,,1,,MP,,M
+Mandatory_008,Mandatory,S4_ON_WE_20260510,Wangbojie,,,1,,MP,,M
+Avoided_001,Avoided,ACP_ON_20260401,ChenXiaowei,,,1,,MP,,M
+Avoided_002,Avoided,AC_ON_20260407,GaoShenshan,,,1,,MP,,M
+Avoided_003,Avoided,CARD_ON_WE_20260412,ChanShuFat,,,1,,MP,,M
+Avoided_004,Avoided,CARD_ON_WE_20260418,ChanYauWai,,,1,,MP,,M
+Avoided_005,Avoided,CON_ON_20260423,NiuQiang,,,1,,MP,,M
+Avoided_006,Avoided,COORD_20260429,ChangYunhua,,,1,,MP,,M
+Avoided_007,Avoided,COORD_A_20260504,CheWei,,,1,,MP,,M
+Avoided_008,Avoided,S4_ON_WE_20260510,ChenChao,,,1,,MP,,M
+ShiftInterval_001,ShiftInterval,ACP_ON,ChenXiaowei,,24,1,,MP,,M
+ShiftInterval_002,ShiftInterval,ACP_ON,FeiShoujun,,24,1,,MP,,M
+ShiftInterval_003,ShiftInterval,ACP_ON,GaoShenshan,,24,1,,MP,,M
+ShiftInterval_004,ShiftInterval,AC_ON,FeiShoujun,,24,1,,MP,,M
+WorkloadLimit_001,WorkloadLimit,ACP_ON,ChenXiaowei,,7,1,,MP,,M
+WorkloadLimit_002,WorkloadLimit,ACP_ON,FeiShoujun,,4,1,,MP,,M
+WorkloadLimit_003,WorkloadLimit,ACP_ON,GaoShenshan,,3,1,,MP,,M
+WorkloadLimit_004,WorkloadLimit,ACP_ON,LiMin,,9,1,,MP,,M
+RankBalance_001,RankBalance,ACP_ON,,,role:Cardiac_On_call >= role:Fifth_line,1,,MP,count,M
+RankBalance_002,RankBalance,ACP_ON,,,role:Fourth_line >= role:Fifth_line,1,,MP,count,M
+RankBalance_003,RankBalance,ACP_ON,,,role:Third_line >= role:Fifth_line,1,,MP,count,M
+RankBalance_004,RankBalance,ACP_ON,,,identity:Core_Member >= identity:Team_Leader,1,,MP,count,M

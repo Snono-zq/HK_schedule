@@ -1,0 +1,12 @@
+﻿rule_id,rule_type,target_shift,target_tag_or_physician,associate_shift,value_param,is_enforced,period,slot_role,rank_measure,target_layer
+Association_001,Association,COORD,,COORD_A,,1,,,,M
+Association_002,Association,NC,,NC_A,,1,,,,M
+DutyPattern_001,DutyPattern,COORD,,,CDP,1,,MP,,M
+DutyPattern_002,DutyPattern,LS1,,,DDP,1,,MP,,M
+Mandatory_001,Mandatory,ACP_ON_20260401,GaoShenshan,,,1,,MP,,M
+Mandatory_002,Mandatory,S4_ON_WE_20260412,GaoShenshan,,,1,,MP,,M
+Avoided_001,Avoided,ACP_ON_20260401,ChenXiaowei,,,1,,MP,,M
+Avoided_002,Avoided,S4_ON_WE_20260412,ChenChao,,,1,,MP,,M
+ShiftInterval_001,ShiftInterval,AC_ON,FeiShoujun,,24,1,,MP,,M
+WorkloadLimit_001,WorkloadLimit,ACP_ON,ChenXiaowei,,1,1,,MP,,M
+RankBalance_001,RankBalance,ACP_ON,,,role:Fifth_line >= role:Cardiac_On_call,1,,MP,count,M

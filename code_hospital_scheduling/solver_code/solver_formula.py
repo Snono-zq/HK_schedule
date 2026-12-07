@@ -356,7 +356,7 @@ def load_rules(config):
     df = pd.read_csv(path)
     df = df[df["is_enforced"].astype(str).str.strip() == "1"].copy()
     for col in ["rule_type", "target_shift", "target_tag_or_physician",
-                "associate_shift", "value_param", "period", "slot_role", "rank_measure"]:
+                "associate_shift", "value_param", "period", "slot_role", "rank_measure", "target_layer"]:
         if col in df.columns:
             df[col] = df[col].apply(lambda x: "" if pd.isna(x) else str(x).strip())
     df["rule_id"] = df["rule_id"].astype(str)
@@ -375,6 +375,9 @@ def _resolve_shift_ids(shifts, target):
 def _resolve_rule_shift_ids(shifts, rule):
     """Resolve a rule target, optionally scoped by YYYY-MM or ISO YYYY-Www."""
     ids = _resolve_shift_ids(shifts, rule.get("target_shift"))
+    layer = rule.get("target_layer", "")
+    if layer:
+        ids = [sid for sid in ids if shifts[sid]["type"] == layer]
     period = rule.get("period", "")
     if not period:
         return ids
@@ -566,15 +569,16 @@ def add_association_constraints(m, doctors, shifts, X, rules):
         a_ids = _resolve_shift_ids(shifts, assoc)
 
         if not t_ids:
-            report.append(_rep(r, "skipped", f"target '{target}' 不在算例中"))
+            report.append(_rep(r, "applied", f"周期内没有前置班次 {target}，保留规则，不添加配对约束"))
             continue
         if not a_ids:
-            report.append(_rep(r, "invalid", f"associate '{assoc}' 不在算例中"))
+            report.append(_rep(r, "applied", f"周期内没有后继班次 {assoc}，保留规则，不添加配对约束"))
             continue
 
         # ---- 配对逻辑：允许跨天，基于时间先后 ----
         pairs = []
         reasons = {"no_successor": 0}
+        # 周期首端无前置的后继不产生占用联动，尾端无后继同理。
 
         # 将后继任务按开始时间排序，便于查找
         a_sorted = sorted(a_ids, key=lambda sid: shifts[sid]['begin_time'])
@@ -592,8 +596,8 @@ def add_association_constraints(m, doctors, shifts, X, rules):
 
         if not pairs:
             report.append(_rep(
-                r, "invalid",
-                f"{len(t_ids)} 个前置任务均未找到满足时间先后关系的后继任务"
+                r, "applied",
+                f"周期边界没有完整配对，保留规则，不添加配对约束"
             ))
             continue
 
@@ -660,7 +664,10 @@ def add_association_constraints(m, doctors, shifts, X, rules):
             f"因后继不可用排除 {excluded} 个医生",
         ]
         if reasons["no_successor"]:
-            detail_parts.append(f"{reasons['no_successor']} 个前置任务无后继")
+            detail_parts.append(f"正常周期尾端 {reasons['no_successor']} 个前置任务无后继，跳过配对")
+        unmatched = set(a_ids) - {aid for _, aid in pairs}
+        if unmatched:
+            detail_parts.append(f'正常周期首端 {len(unmatched)} 个后继任务无前置，跳过配对')
         if samples:
             detail_parts.append("示例：" + "、".join(samples))
 
@@ -1067,16 +1074,40 @@ def add_shift_interval_constraints(m, doctors, shifts, X, rules):
 
 
 def apply_special_constraints(m, doctors, shifts, X, rules):
+    """按规则职责筛选变量；空职责保留旧规则及衔接的全部槽位语义。"""
     if not rules:
         return []
+    handlers = {
+        'Mandatory': add_mandatory_lock_constraints,
+        'Avoided': add_avoided_constraints,
+        'WorkloadLimit': add_workload_limit_constraints,
+        'Association': add_association_constraints,
+        'RankBalance': add_rank_balance_constraints,
+        'DutyPattern': add_duty_pattern_constraints,
+        'ShiftInterval': add_shift_interval_constraints,
+    }
     report = []
-    report += add_mandatory_lock_constraints(m, doctors, shifts, X, rules)
-    report += add_avoided_constraints(m, doctors, shifts, X, rules)
-    report += add_workload_limit_constraints(m, doctors, shifts, X, rules)
-    report += add_association_constraints(m, doctors, shifts, X, rules)
-    report += add_rank_balance_constraints(m, doctors, shifts, X, rules)
-    report += add_duty_pattern_constraints(m, doctors, shifts, X, rules)
-    report += add_shift_interval_constraints(m, doctors, shifts, X, rules)  # 新增此行
+    for rule in rules:
+        handler = handlers.get(rule.get('rule_type'))
+        if handler is None:
+            report.append(_rep(rule, 'skipped', '未知规则类别'))
+            continue
+        layer = rule.get('target_layer', '')
+        scoped_shifts = shifts
+        if layer:
+            scoped_shifts = {sid: shift for sid, shift in shifts.items() if shift['type'] == layer}
+        role = rule.get('slot_role', '')
+        scoped = {key: var for key, var in X.items() if key[1] in scoped_shifts}
+        if role:
+            scoped = {key: var for key, var in scoped.items()
+                      if shifts[key[1]]['labels'][key[2]] == role}
+        if rule.get('rule_type') == 'ShiftInterval' and rule.get('target_tag_or_physician'):
+            selected = set(_resolve_doctors(doctors, rule['target_tag_or_physician']))
+            if not selected:
+                report.append(_rep(rule, 'skipped', '间隔规则没有匹配医生'))
+                continue
+            scoped = {key: var for key, var in scoped.items() if key[0] in selected}
+        report.extend(handler(m, doctors, scoped_shifts, scoped, [rule]))
     return report
 
 

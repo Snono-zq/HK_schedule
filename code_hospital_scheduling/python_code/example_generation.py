@@ -1,7 +1,7 @@
 import os
 import uuid
 from pathlib import Path
-from rule_generation import write_rules, ASSOCIATION_PAIRS
+from rule_generation import write_rules
 import pandas as pd
 from datetime import datetime, timedelta
 
@@ -1118,6 +1118,14 @@ if __name__ == "__main__":
     parser.add_argument('--no-process-supplements', action='store_true',
                         help='关闭补任务配对、孤立项删除和需求跟随，恢复旧版衔接保护')
     args = parser.parse_args()
+    rule_config = dict(
+        ratios={'Mandatory': .02, 'Avoided': .02, 'ShiftInterval': .01,
+                'WorkloadLimit': .01, 'RankBalance': .01, 'DutyPattern': .01},
+        association_pairs=(('COORD', 'COORD_A'), ('NC', 'NC_A')),
+        time_limit=120, seed=1, threads=4, interval_hours=24, workload_slack=0,
+        rank_dimensions=('role', 'identity', 'title', 'position', 'department'),
+        pattern_priority={'CDP': ['ACP_ON'], 'DDP': ['LS2', 'CON_HK_ON']},
+    )
     source_dir = Path(__file__).resolve().parent
     project_dir = source_dir.parent
     shift_xlsx = source_dir / "shift学术版.xlsx"
@@ -1191,7 +1199,7 @@ if __name__ == "__main__":
         # 回算与补任务处理分别由开关控制，同时关闭可恢复修改前的生成逻辑。
         df_shift, demand_audit = rebuild_retained_requirements(
             df_shift, df_expanded, enabled=not args.no_rebuild_demands,
-            association_pairs=ASSOCIATION_PAIRS,
+            association_pairs=rule_config['association_pairs'],
             process_supplements=not args.no_process_supplements,
         )
         if not demand_audit.empty:
@@ -1206,7 +1214,7 @@ if __name__ == "__main__":
             )
         df_physician = phys_cache[key]
         for d in out_dirs:
-            rules, report = write_rules(df_shift, df_physician, d, suffix)
+            rules, report = write_rules(df_shift, df_physician, d, suffix, config=rule_config)
             df_shift.to_csv(os.path.join(d, f"shift{suffix}.csv"), index=False)
             df_physician.to_csv(os.path.join(d, f"physician{suffix}.csv"), index=False)
             print(f"  rules 行数={len(rules)} 分类={report['counts']} 联合可行性已验证")

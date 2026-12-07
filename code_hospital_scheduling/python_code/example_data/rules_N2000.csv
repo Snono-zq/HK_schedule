@@ -1,0 +1,67 @@
+﻿rule_id,rule_type,target_shift,target_tag_or_physician,associate_shift,value_param,is_enforced,period,slot_role,rank_measure,target_layer
+Association_001,Association,COORD,,COORD_A,,1,,,,M
+Association_002,Association,NC,,NC_A,,1,,,,M
+DutyPattern_001,DutyPattern,CON_ON,,,CDP,1,,MP,,M
+DutyPattern_002,DutyPattern,LS2,,,CDP,1,,MP,,M
+DutyPattern_003,DutyPattern,S4_ON_WE,,,CDP,1,,MP,,M
+DutyPattern_004,DutyPattern,S5_ON,,,CDP,1,,MP,,M
+DutyPattern_005,DutyPattern,CARD_ON,,,DDP,1,,MP,,M
+DutyPattern_006,DutyPattern,COORD_A,,,DDP,1,,MP,,M
+DutyPattern_007,DutyPattern,LS1,,,DDP,1,,MP,,M
+DutyPattern_008,DutyPattern,PC,,,DDP,1,,MP,,M
+Mandatory_001,Mandatory,ACP_ON_20260401,FeiShoujun,,,1,,MP,,M
+Mandatory_002,Mandatory,AC_ON_20260406,YanXia,,,1,,MP,,M
+Mandatory_003,Mandatory,S4_ON_WE_20260411,XuXuebing,,,1,,MP,,M
+Mandatory_004,Mandatory,CON_HK_ON_20260416,ChanShuFat,,,1,,MP,,M
+Mandatory_005,Mandatory,CON_ON_20260421,NiuQiang,,,1,,MP,,M
+Mandatory_006,Mandatory,S4_ON_WE_20260426,JinDan,,,1,,MP,,M
+Mandatory_007,Mandatory,COORD_A_20260501,ChenXiaowei,,,1,,MP,,M
+Mandatory_008,Mandatory,DC_20260506,Wangbojie,,,1,,MP,,M
+Mandatory_009,Mandatory,CARD_ON_WE_20260510,ChanYauWai,,,1,,MP,,M
+Mandatory_010,Mandatory,NC_A_20260515,ChanShuFat,,,1,,MP,,M
+Mandatory_011,Mandatory,NC_A_20260520,Wangbojie,,,1,,MP,,M
+Mandatory_012,Mandatory,ROT_M_20260525,LiHechun,,,1,,MP,,M
+Mandatory_013,Mandatory,CARD_ON_WE_20260530,WangXiaolei,,,1,,MP,,M
+Mandatory_014,Mandatory,ACP_ON_20260604,ChenXiaowei,,,1,,MP,,M
+Mandatory_015,Mandatory,AC_ON_20260609,LiMin,,,1,,MP,,M
+Mandatory_016,Mandatory,S4_ON_WE_20260614,GaoShenshan,,,1,,MP,,M
+Avoided_001,Avoided,ACP_ON_20260401,ChenXiaowei,,,1,,MP,,M
+Avoided_002,Avoided,AC_ON_20260406,FeiShoujun,,,1,,MP,,M
+Avoided_003,Avoided,S4_ON_WE_20260411,ChenChao,,,1,,MP,,M
+Avoided_004,Avoided,CON_HK_ON_20260416,ChanYauWai,,,1,,MP,,M
+Avoided_005,Avoided,CON_ON_20260421,WangXiaolei,,,1,,MP,,M
+Avoided_006,Avoided,S4_ON_WE_20260426,GaoShenshan,,,1,,MP,,M
+Avoided_007,Avoided,COORD_A_20260501,ChangYunhua,,,1,,MP,,M
+Avoided_008,Avoided,DC_20260506,ChanShuFat,,,1,,MP,,M
+Avoided_009,Avoided,CARD_ON_WE_20260510,XuXuebing,,,1,,MP,,M
+Avoided_010,Avoided,NC_A_20260515,NiuQiang,,,1,,MP,,M
+Avoided_011,Avoided,NC_A_20260520,ShiXiaoyong,,,1,,MP,,M
+Avoided_012,Avoided,ROT_M_20260525,Guyin,,,1,,MP,,M
+Avoided_013,Avoided,CARD_ON_WE_20260530,ChanShuFat,,,1,,MP,,M
+Avoided_014,Avoided,ACP_ON_20260604,LiMin,,,1,,MP,,M
+Avoided_015,Avoided,AC_ON_20260609,WangChunyan,,,1,,MP,,M
+Avoided_016,Avoided,S4_ON_WE_20260614,HuaShengnan,,,1,,MP,,M
+ShiftInterval_001,ShiftInterval,ACP_ON,ShiXiaoyong,,24,1,,MP,,M
+ShiftInterval_002,ShiftInterval,ACP_ON,WangChunyan,,24,1,,MP,,M
+ShiftInterval_003,ShiftInterval,AC_ON,WangChunyan,,24,1,,MP,,M
+ShiftInterval_004,ShiftInterval,CARD_ON,ChangYunhua,,24,1,,MP,,M
+ShiftInterval_005,ShiftInterval,CARD_ON,ChenXiaowei,,24,1,,MP,,M
+ShiftInterval_006,ShiftInterval,CARD_ON,ChenZhuangyuan,,24,1,,MP,,M
+ShiftInterval_007,ShiftInterval,CARD_ON,LiMin,,24,1,,MP,,M
+ShiftInterval_008,ShiftInterval,CARD_ON,ShiXiaoyong,,24,1,,MP,,M
+WorkloadLimit_001,WorkloadLimit,ACP_ON,ChenXiaowei,,21,1,,MP,,M
+WorkloadLimit_002,WorkloadLimit,ACP_ON,FeiShoujun,,10,1,,MP,,M
+WorkloadLimit_003,WorkloadLimit,ACP_ON,GaoShenshan,,10,1,,MP,,M
+WorkloadLimit_004,WorkloadLimit,ACP_ON,LiMin,,8,1,,MP,,M
+WorkloadLimit_005,WorkloadLimit,ACP_ON,ShiXiaoyong,,2,1,,MP,,M
+WorkloadLimit_006,WorkloadLimit,ACP_ON,WangChunyan,,2,1,,MP,,M
+WorkloadLimit_007,WorkloadLimit,AC_ON,FeiShoujun,,7,1,,MP,,M
+WorkloadLimit_008,WorkloadLimit,AC_ON,GaoShenshan,,19,1,,MP,,M
+RankBalance_001,RankBalance,ACP_ON,,,role:Cardiac_On_call >= role:Fifth_line,1,,MP,count,M
+RankBalance_002,RankBalance,ACP_ON,,,role:Fourth_line >= role:Fifth_line,1,,MP,count,M
+RankBalance_003,RankBalance,ACP_ON,,,role:Third_line >= role:Fifth_line,1,,MP,count,M
+RankBalance_004,RankBalance,ACP_ON,,,identity:Core_Member >= identity:Deputy_Team_Leader,1,,MP,count,M
+RankBalance_005,RankBalance,ACP_ON,,,identity:Core_Member >= identity:Team_Leader,1,,MP,count,M
+RankBalance_006,RankBalance,ACP_ON,,,identity:Deputy_Team_Leader >= identity:Team_Leader,1,,MP,count,M
+RankBalance_007,RankBalance,ACP_ON,,,position:Associate_Consultant >= position:Consultant,1,,MP,count,M
+RankBalance_008,RankBalance,ACP_ON,,,position:Senior_Medical_Officer >= position:Associate_Consultant,1,,MP,count,M

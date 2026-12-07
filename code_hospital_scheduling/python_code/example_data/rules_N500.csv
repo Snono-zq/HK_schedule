@@ -1,0 +1,19 @@
+﻿rule_id,rule_type,target_shift,target_tag_or_physician,associate_shift,value_param,is_enforced,period,slot_role,rank_measure,target_layer
+Association_001,Association,COORD,,COORD_A,,1,,,,M
+Association_002,Association,NC,,NC_A,,1,,,,M
+DutyPattern_001,DutyPattern,CON_HK_ON,,,CDP,1,,MP,,M
+DutyPattern_002,DutyPattern,CARD_ON_WE,,,DDP,1,,MP,,M
+Mandatory_001,Mandatory,ACP_ON_20260401,Wangbojie,,,1,,MP,,M
+Mandatory_002,Mandatory,AC_ON_20260407,YanXia,,,1,,MP,,M
+Mandatory_003,Mandatory,CARD_ON_20260414,ChangYunhua,,,1,,MP,,M
+Mandatory_004,Mandatory,COORD_20260420,CheWei,,,1,,MP,,M
+Avoided_001,Avoided,ACP_ON_20260401,ChenXiaowei,,,1,,MP,,M
+Avoided_002,Avoided,AC_ON_20260407,FeiShoujun,,,1,,MP,,M
+Avoided_003,Avoided,CARD_ON_20260414,ChenZhuangyuan,,,1,,MP,,M
+Avoided_004,Avoided,COORD_20260420,ChangYunhua,,,1,,MP,,M
+ShiftInterval_001,ShiftInterval,ACP_ON,GaoShenshan,,24,1,,MP,,M
+ShiftInterval_002,ShiftInterval,ACP_ON,ShiXiaoyong,,24,1,,MP,,M
+WorkloadLimit_001,WorkloadLimit,ACP_ON,ChenXiaowei,,1,1,,MP,,M
+WorkloadLimit_002,WorkloadLimit,ACP_ON,FeiShoujun,,3,1,,MP,,M
+RankBalance_001,RankBalance,ACP_ON,,,role:Cardiac_On_call >= role:Fifth_line,1,,MP,count,M
+RankBalance_002,RankBalance,ACP_ON,,,role:Fourth_line >= role:Fifth_line,1,,MP,count,M
