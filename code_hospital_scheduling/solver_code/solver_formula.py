@@ -1436,7 +1436,7 @@ def save_all_results(m, X, shifts, doctors, config, case_name):
     # 2. schedule_data
     df_data = generate_schedule_data(df_match)
     if not df_data.empty:
-        data_path = os.path.join(out_dir, f"{case_name}_schedule_data.csv")
+        data_path = os.path.join(out_dir, f"{case_name}_schedule_date.csv")
         df_data.to_csv(data_path, index=False, encoding="utf-8-sig")
 
     # 3. schedule_shift
