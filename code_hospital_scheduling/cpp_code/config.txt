@@ -11,7 +11,7 @@ print_on_branch_info=0
 
 // time related
 searching_time=1
-max_searching_time=5
+max_searching_time=500
 random_seed=1
 
 // strategies related (DR)

@@ -5,7 +5,7 @@ CR1_20260401,identity:Core_Member;department:THO/role:First_line;department:OBS/
 CR2_20260401,identity:Junior_Physician;department:PS/role:First_line;department:GI/role:First_line,1;2;1;,PP;SP;SP;,20260401_080000,20260401_120000,W,1.3,,DC,0.0,1,CR2,DC_20260401,CR2_20260401
 Consultation1_20260401,department:THO/role:First_line,1;,SP;,20260401_080000,20260401_100000,D,0.4,,CR1,0.0,1,Consultation1,DC_20260401,CR1_20260401
 Consultation3_20260401,department:PS/role:First_line,1;,SP;,20260401_080000,20260401_093000,D,0.4,,CR2,0.0,1,Consultation3,DC_20260401,CR2_20260401
-DC_20260401,identity:Team_Leader;role:First_line;role:Third_line;identity:Core_Member;identity:Junior_Physician;department:THO/role:First_line;department:OBS/role:First_line;department:PS/role:First_line;department:GI/role:First_line;department:ENT/role:Second_line,1;1;1;1;1;1;1;2;1;3;,MP;PP;PP;PP;PP;SP;SP;SP;SP;SP;,20260401_080000,20260401_200000,M,2.5,,A,0.0,1,DC,DC_20260401,
+DC_20260401,identity:Team_Leader;role:First_line;role:Third_line;identity:Core_Member;identity:Junior_Physician;department:THO/role:First_line;department:OBS/role:First_line;department:PS/role:First_line;department:GI/role:First_line;department:ENT/role:Second_line,1;1;1;1;1;1;1;2;1;3;,MP;PP;PP;PP;PP;SP;SP;SP;SP;SP;,20260401_080000,20260401_200000,M,2.5,,,0.0,1,DC,DC_20260401,
 OR2_20260401,role:Third_line;department:ENT/role:Second_line,1;3;,PP;SP;,20260401_080000,20260401_120000,W,1.3,,DC,0.0,1,OR2,DC_20260401,OR2_20260401
 PAC_20260401,role:First_line,1;,PP;,20260401_080000,20260401_120000,W,1.0,,DC,0.0,1,PAC,DC_20260401,PAC_20260401
 PC_20260401,role:Third_line,1;,MP;,20260401_080000,20260401_120000,M,0.8,,,0.0,1,PC,PC_20260401,
@@ -34,7 +34,7 @@ CR1_20260402,identity:Core_Member;department:THO/role:First_line;department:OBS/
 CR2_20260402,identity:Junior_Physician;department:PS/role:First_line;department:GI/role:First_line,1;2;1;,PP;SP;SP;,20260402_080000,20260402_120000,W,1.3,,DC,0.0,1,CR2,DC_20260402,CR2_20260402
 Consultation1_20260402,department:THO/role:First_line,1;,SP;,20260402_080000,20260402_100000,D,0.4,,CR1,0.0,1,Consultation1,DC_20260402,CR1_20260402
 Consultation3_20260402,department:PS/role:First_line,1;,SP;,20260402_080000,20260402_093000,D,0.4,,CR2,0.0,1,Consultation3,DC_20260402,CR2_20260402
-DC_20260402,identity:Team_Leader;role:First_line;role:Third_line;identity:Core_Member;identity:Junior_Physician;department:THO/role:First_line;department:OBS/role:First_line;department:PS/role:First_line;department:GI/role:First_line;department:ENT/role:Second_line;department:HBP/role:Second_line,1;1;2;1;1;1;1;2;1;3;3;,MP;PP;PP;PP;PP;SP;SP;SP;SP;SP;SP;,20260402_080000,20260402_200000,M,2.5,,A,0.0,1,DC,DC_20260402,
+DC_20260402,identity:Team_Leader;role:First_line;role:Third_line;identity:Core_Member;identity:Junior_Physician;department:THO/role:First_line;department:OBS/role:First_line;department:PS/role:First_line;department:GI/role:First_line;department:ENT/role:Second_line;department:HBP/role:Second_line,1;1;2;1;1;1;1;2;1;3;3;,MP;PP;PP;PP;PP;SP;SP;SP;SP;SP;SP;,20260402_080000,20260402_200000,M,2.5,,,0.0,1,DC,DC_20260402,
 ENDO_20260402,role:First_line,1;,PP;,20260402_080000,20260402_120000,W,1.3,,DC,0.0,1,ENDO,DC_20260402,ENDO_20260402
 NC_A_20260402,identity:Team_Leader,1;,MP;,20260402_080000,20260402_180000,M,4.9,,,0.0,1,NC_A,NC_A_20260402,
 OR2_20260402,role:Third_line;department:ENT/role:Second_line,1;3;,PP;SP;,20260402_080000,20260402_120000,W,1.3,,DC,0.0,1,OR2,DC_20260402,OR2_20260402
@@ -70,7 +70,7 @@ CR1_20260403,identity:Core_Member;department:THO/role:First_line,1;1;,PP;SP;,202
 CR2_20260403,identity:Junior_Physician;department:PS/role:First_line;department:GI/role:First_line,1;1;1;,PP;SP;SP;,20260403_080000,20260403_120000,W,1.3,,DC,0.0,1,CR2,DC_20260403,CR2_20260403
 Consultation1_20260403,department:THO/role:First_line,1;,SP;,20260403_080000,20260403_100000,D,0.4,,CR1,0.0,1,Consultation1,DC_20260403,CR1_20260403
 Consultation3_20260403,department:PS/role:First_line,1;,SP;,20260403_080000,20260403_093000,D,0.4,,CR2,0.0,1,Consultation3,DC_20260403,CR2_20260403
-DC_20260403,identity:Team_Leader;role:First_line;role:Third_line;identity:Core_Member;identity:Junior_Physician;department:THO/role:First_line;department:PS/role:First_line;department:GI/role:First_line;department:THO/role:Second_line;department:BR/role:Second_line;department:HBP/role:Second_line,1;1;2;1;1;1;1;1;1;2;1;,MP;PP;PP;PP;PP;SP;SP;SP;SP;SP;SP;,20260403_080000,20260403_200000,M,2.5,,A,0.0,1,DC,DC_20260403,
+DC_20260403,identity:Team_Leader;role:First_line;role:Third_line;identity:Core_Member;identity:Junior_Physician;department:THO/role:First_line;department:PS/role:First_line;department:GI/role:First_line;department:THO/role:Second_line;department:BR/role:Second_line;department:HBP/role:Second_line,1;1;2;1;1;1;1;1;1;2;1;,MP;PP;PP;PP;PP;SP;SP;SP;SP;SP;SP;,20260403_080000,20260403_200000,M,2.5,,,0.0,1,DC,DC_20260403,
 NC_A_20260403,identity:Team_Leader,1;,MP;,20260403_080000,20260403_180000,M,4.9,,,0.0,1,NC_A,NC_A_20260403,
 OR1_20260403,role:Third_line;department:THO/role:Second_line;department:BR/role:Second_line,1;1;2;,PP;SP;SP;,20260403_080000,20260403_120000,W,1.3,,DC,0.0,1,OR1,DC_20260403,OR1_20260403
 OR3_20260403,role:Third_line;department:HBP/role:Second_line,1;1;,PP;SP;,20260403_080000,20260403_120000,W,1.3,,DC,0.0,1,OR3,DC_20260403,OR3_20260403

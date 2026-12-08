@@ -30,11 +30,13 @@ public:
         double training_efficiency = 0.0; // 任务培训收益值，用于日任务排序及规培医生参与日任务时的培训目标计算。
 
         std::string id; // 任务唯一字符串编号，原任务使用输入 id，拆分任务在原编号后拼接下划线和 skill_label(COORD_20260401_role:Third_line)。
-        std::string skill_label; // 拆分任务的完整技能需求字符串，保留标签维度前缀及斜杠分隔的组合要求(identity:first_line)。
-        std::string type_label; // 实虚属性，real 表示产生实际占用的任务，virtual 表示登记下层候选医生的任务。
-        std::string project_id; // 拆分前的同层班次实例编号，取自输入 id，用于归组并关联 original_jobs(DC_260401)。
+        std::string project_id; // 拆分前的同层班次实例编号，取自输入 id，用于归组并关联 original_jobs(DC_260401/CR1_20260401)。
         std::string monthly_project_id; // 所属月层班次实例编号，月任务填写自身原实例编号，周日任务据此关联月层人员池(CR1_20260401 对应 DC_20260401)。
         std::string weekly_project_id; // 所属周层班次实例编号，周任务填写自身原实例编号，日任务据此关联周层人员池，月任务为空(CR1_20260401 及其下属日任务均对应 CR1_20260401)。
+        std::string class_id; // 未拆分、且未按照日期展开的任务编号（DC/NC）
+
+        std::string skill_label; // 拆分任务的完整技能需求字符串，保留标签维度前缀及斜杠分隔的组合要求(identity:first_line)。
+        std::string type_label; // 实虚属性，real 表示产生实际占用的任务，virtual 表示登记下层候选医生的任务。
         std::string layer_type; // 排班层级，M 表示月任务，W 表示周任务，D 表示日任务。
         std::string duty_model; // 记录拆分前全部同类班次(DC_260401,DC_260407，...)被指定的排班模式(DDP或CDP)
         std::string begin_time_str; // 输入开始时间字符串，格式为 YYYYMMDD_HHMMSS。
@@ -49,10 +51,18 @@ public:
         std::vector<std::string> resource_pool_vec; // 满足全部需求标签的静态医生编号列表，预处理时仅筛选技能，供动态池初始化和重建。
 
         // 原始班次属性
-        std::vector<std::string> job_class; // 原始班次实例拆分得到的全部任务编号，仅在 original_jobs 中填充(COORD_20260401 对应 {"COORD_20260401_position:Senior_Medical_Officer", "COORD_20260401_role:Third_line"})。
+        std::vector<std::string> job_class;
+        // 原始班次实例拆分得到的全部任务编号，仅在 original_jobs 中填充(COORD_20260401 对应 {"COORD_20260401_position:Senior_Medical_Officer", "COORD_20260401_role:Third_line"})。
         duo_vec resource_info_vec = {}; // 原始班次的需求项列表，每项依次保存完整技能字符串、人数数字串和职责类别(单项为 {"role:Third_line", "1", "PP"})。
         std::map<std::string, int> resource_num_map = {}; // 原始班次按 skill_label 记录的需求人数，用于检查对应需求项的登记人数及剩余名额({"role:Third_line", 1} 表示该技能需求项需要 1 名医生)。
         map_vec resource_pool_map = {}; // 原始班次每个标签对应的静态资源池
+
+        // 特殊约束信息
+        map_str mandatory_resource = {};
+        map_str avoidance_resource = {};
+        // 补班次的信息
+        int append_begin_time_int = 0; // 特殊约束中触发补班次后，更新该值，位于原班次后但间隔时间最小
+        int append_end_time_int = 0; //
     };
 
     // 资源类
@@ -74,6 +84,11 @@ public:
         std::vector<std::string> interval_date = {}; // 由可用时间窗提取的 YYYYMMDD 日期列表，按日建立资源索引前另行去重。
         std::vector<std::vector<int>> holiday_intervals = {}; // 输入 holiday_intervals 转换的休假时间窗，每项为同一基准下的起止秒数，用于计算假期占用。
         std::vector<std::string> holiday_intervals_date = {}; // 由休假时间窗提取的 YYYYMMDD 日期列表，按日建立休假资源索引前另行去重。
+
+        // 特殊约束信息
+        std::map<std::string, int> assignment_limit = {}; // 针对某一类任务（DC），在整个周期中只能被指派n次{DC:n}
+        std::map<std::string, std::vector<std::vector<int>>> intervals_class = {}; // 针对班次作业间隔，专门使用的静态修正时间窗{"COORD":{{0, 32400}}}
+        std::map<std::string, int> intervals_offset = {}; // 班次作业间隔的偏移量，等于两次间隔的时间
     };
 
     // 类内数据
@@ -141,6 +156,8 @@ public:
         map_vec resource_skill_structure; // 按单个标签值归组的医生编号列表(["Third_line"] 为具有该标签的医生，不带 role 前缀)。
 
         std::map<std::string, int> skill_holder_count; // 各标签在医生 all_tags 中的出现次数，用于稀缺度计算及稀缺技能保护(["Third_line"] 为该标签的计数)。
+        duo_map_vec rank_balance; // 特殊规则，根据职位决定值班数量大小，用班次的class id索引，再索引"larger","smaller"
+        std::map<std::string, std::vector<int>> append_job_info = {};
     };
 
     DataSet data_set;
@@ -162,6 +179,20 @@ public:
         static void resource_preprocessing(DataReader& reader, DataSet& data_set);
     };
 
+    // 特殊约束处理
+    class RulePreprocessing {
+    public:
+        // 特殊约束的接口
+        static void rule_analysis(DataReader& reader, DataSet& data_set);
+        static void load_rule_mandatory(map_str& info, DataSet& data_set);
+        static void load_rule_association(map_str& info, DataSet& data_set);
+        static void load_rule_duty_pattern(map_str& info, DataSet& data_set);
+        static void load_rule_avoided(map_str& info, DataSet& data_set);
+        static void load_rule_shift_interval(map_str& info, DataSet& data_set);
+        static void load_rule_workload_limit(map_str& info, DataSet& data_set);
+        static void load_rule_rank_balance(map_str& info, DataSet& data_set);
+    };
+
     // 高级预处理函数，得出二级信息
     class AdvancedPreprocessing {
     public:
@@ -178,7 +209,7 @@ public:
     };
 
     // 通用功能函数
-    class CommonUtils {
+    class ToolUtils {
     public:
         static std::vector<std::string> string_split(const std::string& str, char split);
         static int string_to_int(const std::string& str, const std::string& column_name);

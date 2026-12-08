@@ -764,8 +764,6 @@ def build_case_by_week_filter(df_base, start, end, target_n,
     新生成方式：先按日期范围完整展开，再按周顺序、M→W→D 分层筛选到 target_n 行。
     返回 (df_expanded, df_filtered, actual_n)。
     """
-    import os
-    import uuid
 
     if shift_xlsx_path is not None:
         df_exp = shift_decomposition(shift_xlsx_path, start, end, process_supplements=process_supplements)
@@ -1137,15 +1135,17 @@ if __name__ == "__main__":
 
     # full 不作规模截断；所有算例均在展开后处理补任务
     # target_n 为展开后总行数；target_n=None 表示全量展开，不走抽样
+    # cases = [
+    #     {"name": "N50", "start": "2026-04-01", "end": "2026-04-26", "target_n": 50},
+    #     {"name": "N100", "start": "2026-04-01", "end": "2026-04-26", "target_n": 100},
+    #     {"name": "N200", "start": "2026-04-01", "end": "2026-04-26", "target_n": 200},
+    #     {"name": "N500", "start": "2026-04-01", "end": "2026-04-26", "target_n": 500},
+    #     {"name": "N1000", "start": "2026-04-01", "end": "2026-05-24", "target_n": 1000},
+    #     {"name": "N2000", "start": "2026-04-01", "end": "2026-06-20", "target_n": 2000},
+    # ]
     cases = [
-        {"name": "N50", "start": "2026-04-01", "end": "2026-04-26", "target_n": 50},
         {"name": "N100", "start": "2026-04-01", "end": "2026-04-26", "target_n": 100},
-        {"name": "N200", "start": "2026-04-01", "end": "2026-04-26", "target_n": 200},
-        {"name": "N500", "start": "2026-04-01", "end": "2026-04-26", "target_n": 500},
-        {"name": "N1000", "start": "2026-04-01", "end": "2026-05-24", "target_n": 1000},
-        {"name": "N2000", "start": "2026-04-01", "end": "2026-06-20", "target_n": 2000},
     ]
-
     if args.cases:
         unknown = set(args.cases) - {case['name'] for case in cases}
         if unknown:
@@ -1214,10 +1214,10 @@ if __name__ == "__main__":
             )
         df_physician = phys_cache[key]
         for d in out_dirs:
-            rules, report = write_rules(df_shift, df_physician, d, suffix, config=rule_config)
+            # rules, report = write_rules(df_shift, df_physician, d, suffix, config=rule_config)
             df_shift.to_csv(os.path.join(d, f"shift{suffix}.csv"), index=False)
             df_physician.to_csv(os.path.join(d, f"physician{suffix}.csv"), index=False)
-            print(f"  rules 行数={len(rules)} 分类={report['counts']} 联合可行性已验证")
+            # print(f"  rules 行数={len(rules)} 分类={report['counts']} 联合可行性已验证")
 
         # 需求核对与规则校验仅在内存中进行，不落盘核对表、JSON 或额外目录。
 

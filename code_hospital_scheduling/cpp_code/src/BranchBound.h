@@ -50,10 +50,8 @@ public:
         std::vector<std::string> assigned_res_vec = {}; // 当前已选医生编号，实任务记录执行人员，虚任务记录供下层使用的人员。
         std::vector<std::string> dynamic_resource_pool_vec = {}; // 当前候选医生编号列表，由静态池初始化，随搜索筛选和排序。
 
-        std::map<std::string, int> dynamic_resource_num_map = {}; // 原始班次按 skill_label 记录当前实际占用的需求人数{"role:Third_line", 1}
+        // 原始班次
         map_vec dynamic_assigned_res_map = {}; // 原始班次按 skill_label 记录当前实际占用的资源id
-
-
     };
 
     class ProjectDecision {
@@ -78,8 +76,10 @@ public:
 
         duo_vec job_record = {}; // 已承担实任务的记录，每项保存任务编号和职责类别({"CR1_20260401_identity:Core_Member", "PP"})。
         duo_map_vec job_record_by_date = {}; // 按日期和检查类别保存任务编号，当前只写入 full_check(["20260401"]["full_check"] 为当日实任务列表)。
+        std::map<std::string, int> job_record_by_class = {}; // 按任务的类别（DC、NC）记录，{DC:3}指已经承担了3次DC班次
 
         std::vector<std::vector<int>> dynamic_intervals = {}; // 扣除已指派实任务后的剩余可用时间窗，沿用静态池的秒数基准({{0, 3600}, {7200, 32400}})。
+        std::map<std::string, std::vector<std::vector<int>>> dynamic_intervals_class = {}; // 针对班次作业间隔，动态修正的时间窗
     };
 
     class SingleNode {
@@ -102,6 +102,12 @@ public:
         map_vec job_pool_by_class; // 按原月班次实例归组的未完成拆分任务，用于判断该实例是否已排完(DC_20260401 对应其剩余拆分任务)。
         map_vec res_pool_by_class; // 按月班次实例汇总虚任务登记的医生，供下层任务使用(DC_20260401 对应该月班次的 PP、SP 医生)。
 
+        std::map<std::string, JobDecision> job_map = {}; // 拆分任务(DC_20260401_identity:Core_Member)决策，包括完成状态、已选医生和动态候选池。
+        std::map<std::string, JobDecision> original_job_map = {}; // 未拆分的任务(DC_20260401)对应的决策变量
+        std::map<std::string, ProjectDecision> project_map = {}; // 按项目编号保存项目决策，当前仅在根节点从 projects 初始化。
+        std::map<std::string, ResourceDecision> resource_map = {}; // 按医生编号保存资源决策，包括累计负荷、任务记录和剩余时间窗。
+
+        tri_map_int rank_balance_record = {}; // 分班次记录当前人员承担的任务数
 
         // 子 DFS 的入口上下文与分支状态，均随节点复制，提交主问题前清理。
         std::string sub_week; // 本次子 DFS 求解的周号，与 Job::week_id 一致("1" 表示第 1 周)。
@@ -112,11 +118,6 @@ public:
         std::map<std::string, std::set<std::string>> sub_used; // 按原班次实例记录实任务已用医生，防止同一班次的多个职责重复选人。
         std::map<std::string, std::map<std::string, int>> sub_daily_use; // 按周班次实例和医生编号统计日实任务次数，用于周池匹配和优先复用(某医生承担 2 个日任务则计为 2)。
         std::vector<std::pair<std::string, std::string>> sub_path; // 本次子 DFS 新增的指派顺序，每项为任务编号和医生编号，第一项的决策深度为 1。
-
-        std::map<std::string, JobDecision> job_map = {}; // 拆分任务(DC_20260401_identity:Core_Member)决策，包括完成状态、已选医生和动态候选池。
-        std::map<std::string, JobDecision> original_job_map = {}; // 未拆分的任务(DC_20260401)对应的决策变量
-        std::map<std::string, ProjectDecision> project_map = {}; // 按项目编号保存项目决策，当前仅在根节点从 projects 初始化。
-        std::map<std::string, ResourceDecision> resource_map = {}; // 按医生编号保存资源决策，包括累计负荷、任务记录和剩余时间窗。
     };
 
     class SingleBranch {
@@ -160,7 +161,6 @@ public:
 
         double optimality_gap_percent = 100.0; // 最优性间隙 (%)
         double total_time_seconds = 0.0; // 总运行时间
-
     };
 
     Solution bb_solution; // 搜索最终的结果记录
@@ -213,12 +213,11 @@ public:
         // 节点之间复制
         static void node_copy(const SingleNode& original_node, SingleNode& copy_node);
         // 登记一名医生的实职责占用，供主子节点生成共同调用。
-        static void real_resource_assignment(SingleNode& node, const std::string& task,
-                                             const std::string& doctor, PreProcessing& processing);
+        static void real_resource_assignment(SingleNode& node, const std::string& job_id, const std::string& resource_id, PreProcessing& processing);
         // 动态更新任务序列，并选取当前任务
         static void job_sequence_adjust(SingleNode& current_node, PreProcessing& processing);
         // 共用批量刷新入口，按模式检查全部未完成月任务或当前周实任务。
-        static bool resource_pool_adjust(SingleNode& node, PreProcessing& processing, Control& ctrl, bool is_subproblem=false);
+        static bool resource_pool_adjust(SingleNode& node, PreProcessing& processing, Control& ctrl, bool is_subproblem = false);
     };
 
     class SolutionManager {
@@ -289,10 +288,10 @@ public:
 
 
     // 通用功能函数
-    class CommonUtils {
+    class ToolUtils {
     public:
         // 打印功能
-        static void print_local(const std::string& str, int print_on=1);
+        static void print_local(const std::string& str, int print_on = 1);
         // 计算任务区间与一组时间窗的交集，返回代表交集总时长的区间 [0, total_duration]
         static int calculate_overlap_interval(const std::vector<int>& task_interval, std::vector<std::vector<int>>& time_windows);
         // 集合扣减,包含全扣减与仅交集段扣减

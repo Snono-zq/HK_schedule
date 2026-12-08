@@ -7,4 +7,4 @@ Mandatory_001,Mandatory,ACP_ON_20260401,GaoShenshan,,,1,,MP,,M
 Avoided_001,Avoided,ACP_ON_20260401,ChenXiaowei,,,1,,MP,,M
 ShiftInterval_001,ShiftInterval,ACP_ON,GaoShenshan,,24,1,,MP,,M
 WorkloadLimit_001,WorkloadLimit,ACP_ON,ChenXiaowei,,1,1,,MP,,M
-RankBalance_001,RankBalance,ACP_ON,,,role:Cardiac_On_call >= role:Fifth_line,1,,MP,count,M
+RankBalance_001,RankBalance,ACP_ON,,,Cardiac_On_call>Fifth_line,1,,MP,count,M

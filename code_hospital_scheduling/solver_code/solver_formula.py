@@ -1849,7 +1849,7 @@ def main(cases=None):
 
 
 if __name__ == "__main__":
-    main(["N50","N100","N200"])
-    # main(["N50"])
+    # main(["N50","N100","N200"])
+    main(["N50"])
     # 单独绘图
     # plot_schedule_gantt(100)

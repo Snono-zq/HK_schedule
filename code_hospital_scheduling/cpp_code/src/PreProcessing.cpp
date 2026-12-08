@@ -13,8 +13,11 @@ void PreProcessing::main_preprocessing(DataReader& reader) {
     AdvancedPreprocessing::job_analysis(data_set);
     // 资源分类
     AdvancedPreprocessing::resource_analysis(data_set);
-
+    // 假期信息处理
     AdvancedPreprocessing::holiday_analysis(data_set);
+    // 根据特殊约束更新任务、资源状态
+    RulePreprocessing::rule_analysis(reader, data_set);
+
     std::cout << std::format("[Info] Finish Model: Pre_processing\n") << std::endl;
 }
 
@@ -38,16 +41,36 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
 
     // ==== 主循环逻辑 ====
     for (auto& row : data_read) {
-        auto skill_items = CommonUtils::string_split(row.at("res_skill"), ';');
-        auto num_items = CommonUtils::string_split(row.at("res_num"), ';');
-        auto label_items = CommonUtils::string_split(row.at("res_label"), ';');
+        auto skill_items = ToolUtils::string_split(row.at("res_skill"), ';');
+        auto num_items = ToolUtils::string_split(row.at("res_num"), ';');
+        auto label_items = ToolUtils::string_split(row.at("res_label"), ';');
 
         // 记录原始任务信息
         Job original_single_job;
         original_single_job.id = row.at("id");
         original_single_job.layer_type = row.at("type");
+        original_single_job.class_id = row.at("project_id");
         data_set.original_jobs[original_single_job.id] = original_single_job;
 
+        // 如果是补班次，则在特殊规则中处理
+        if (original_single_job.class_id.ends_with("_A")) {
+            if (!data_set.append_job_info.contains(original_single_job.class_id)) {
+                auto begin_str = ToolUtils::string_split(row.at("begin_time"), '_')[1];
+                auto end_str = ToolUtils::string_split(row.at("end_time"), '_')[1];
+                int hour, minute, second;
+                sscanf(begin_str.c_str(), "%2d%2d%2d", &hour, &minute, &second);
+                int begin_int = hour * 3600 + minute * 60 + second;
+                sscanf(end_str.c_str(), "%2d%2d%2d", &hour, &minute, &second);
+                int end_int = hour * 3600 + minute * 60 + second;
+                if (end_int < begin_int) {
+                    end_int += 86400; //补一天
+                }
+                begin_int -= 8 * 3600;
+                end_int -= 8 * 3600;
+                data_set.append_job_info[original_single_job.class_id] = {begin_int, end_int};
+            }
+            continue;
+        }
         // 记录拆分后的任务信息
         auto number = num_items.cbegin();
         auto resource_label = label_items.cbegin();
@@ -66,8 +89,8 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
 
             // 解析技能与需求数
             std::vector<std::string> skills;
-            for (const auto& skill_tag : CommonUtils::string_split(label, '/')) {
-                auto sub_skill = CommonUtils::string_split(skill_tag, ':');
+            for (const auto& skill_tag : ToolUtils::string_split(label, '/')) {
+                auto sub_skill = ToolUtils::string_split(skill_tag, ':');
                 if (sub_skill.size() > 1) {
                     skills.emplace_back(sub_skill[1]);
                 }
@@ -75,7 +98,7 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             single_job.skill_scarcity = static_cast<double>(skills.size());
 
             single_job.resource_skill = skills;
-            single_job.resource_num = CommonUtils::string_to_int(num_item, "res_num");
+            single_job.resource_num = ToolUtils::string_to_int(num_item, "res_num");
             single_job.resource_label = label_item;
 
             original_single_job.resource_num_map[single_job.skill_label] = single_job.resource_num;
@@ -84,6 +107,8 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             single_job.project_id = row.at("id");
             single_job.monthly_project_id = row.at("monthly_project_id");
             single_job.weekly_project_id = row.at("weekly_project_id");
+            single_job.class_id = row.at("project_id");
+
             single_job.layer_type = row.at("type");
             // 实职责占用医生时间，其他职责仅登记人员池。
             single_job.type_label = "virtual";
@@ -94,11 +119,11 @@ void PreProcessing::JobPreprocessing::job_preprocessing(DataReader& reader, Data
             }
             single_job.duty_model = row.at("duty_model");
             single_job.begin_time_str = row.at("begin_time");
-            single_job.begin_time_int = CommonUtils::string_to_timestamp(single_job.begin_time_str);
+            single_job.begin_time_int = ToolUtils::string_to_timestamp(single_job.begin_time_str);
             single_job.end_time_str = row.at("end_time");
-            single_job.end_time_int = CommonUtils::string_to_timestamp(single_job.end_time_str);
+            single_job.end_time_int = ToolUtils::string_to_timestamp(single_job.end_time_str);
             single_job.duration = single_job.end_time_int - single_job.begin_time_int;
-            single_job.date_time_str = CommonUtils::string_split(single_job.begin_time_str, '_')[0];
+            single_job.date_time_str = ToolUtils::string_split(single_job.begin_time_str, '_')[0];
             single_job.workload = std::stod(row.at("workload"));
             single_job.training_efficiency = std::stod(row.at("training_efficiency"));
             single_job.upper_job = row.at("upper_shift");
@@ -132,41 +157,304 @@ void PreProcessing::ResourcePreprocessing::resource_preprocessing(DataReader& re
         single_resource.id = row["id"];
         single_resource.index = index;
         // 医生的标签
-        single_resource.identity = CommonUtils::string_split(row["identity"], '/');
-        single_resource.role = CommonUtils::string_split(row["role"], '/');
-        single_resource.title = CommonUtils::string_split(row["title"], '/');
-        single_resource.position = CommonUtils::string_split(row["position"], '/');
-        single_resource.department = CommonUtils::string_split(row["department"], '/');
+        single_resource.identity = ToolUtils::string_split(row["identity"], '/');
+        single_resource.role = ToolUtils::string_split(row["role"], '/');
+        single_resource.title = ToolUtils::string_split(row["title"], '/');
+        single_resource.position = ToolUtils::string_split(row["position"], '/');
+        single_resource.department = ToolUtils::string_split(row["department"], '/');
         single_resource.all_tags.insert(single_resource.all_tags.end(), single_resource.identity.begin(), single_resource.identity.end());
         single_resource.all_tags.insert(single_resource.all_tags.end(), single_resource.role.begin(), single_resource.role.end());
         single_resource.all_tags.insert(single_resource.all_tags.end(), single_resource.title.begin(), single_resource.title.end());
         single_resource.all_tags.insert(single_resource.all_tags.end(), single_resource.position.begin(), single_resource.position.end());
         single_resource.all_tags.insert(single_resource.all_tags.end(), single_resource.department.begin(), single_resource.department.end());
         // 处理可用时间窗
-        auto segments = CommonUtils::string_split(row["free_intervals"], '/');
+        auto segments = ToolUtils::string_split(row["free_intervals"], '/');
         for (auto& seg : segments) {
             // 2. 按 '-' 分割起始时间和结束时间
-            auto times = CommonUtils::string_split(seg, '-');
-            int begin_ts = CommonUtils::string_to_timestamp(times[0]);
-            int end_ts = CommonUtils::string_to_timestamp(times[1]);
+            auto times = ToolUtils::string_split(seg, '-');
+            int begin_ts = ToolUtils::string_to_timestamp(times[0]);
+            int end_ts = ToolUtils::string_to_timestamp(times[1]);
             single_resource.intervals.push_back({begin_ts, end_ts});
-            auto days = CommonUtils::get_days_in_interval(times[0], times[1]);
+            auto days = ToolUtils::get_days_in_interval(times[0], times[1]);
             single_resource.interval_date.insert(single_resource.interval_date.end(), days.begin(), days.end());
         }
-        auto holiday_segments = CommonUtils::string_split(row["holiday_intervals"], '/');
+        auto holiday_segments = ToolUtils::string_split(row["holiday_intervals"], '/');
         for (auto& seg : holiday_segments) {
             // 2. 按 '-' 分割起始时间和结束时间
-            auto times = CommonUtils::string_split(seg, '-');
-            int begin_ts = CommonUtils::string_to_timestamp(times[0]);
-            int end_ts = CommonUtils::string_to_timestamp(times[1]);
+            auto times = ToolUtils::string_split(seg, '-');
+            int begin_ts = ToolUtils::string_to_timestamp(times[0]);
+            int end_ts = ToolUtils::string_to_timestamp(times[1]);
             single_resource.holiday_intervals.push_back({begin_ts, end_ts});
-            auto days = CommonUtils::get_days_in_interval(times[0], times[1]);
+            auto days = ToolUtils::get_days_in_interval(times[0], times[1]);
             single_resource.holiday_intervals_date.insert(single_resource.holiday_intervals_date.end(), days.begin(), days.end());
         }
         data_set.resources[single_resource.id] = single_resource;
         index++;
     }
     std::cout << std::format("[Info] File load successfully: {}, item number: {}", table_name, index - 1) << std::endl;
+}
+
+void PreProcessing::RulePreprocessing::rule_analysis(DataReader& reader, DataSet& data_set) {
+    std::string table_name = "rules";
+    if (!reader.data_set.csv_files_dict.contains(table_name)) {
+        std::cout << std::format("[Info] File not found: {}", table_name) << std::endl;
+        return;
+    }
+    auto& data_read = reader.data_set.csv_files_dict[table_name];
+    for (auto& row : data_read) {
+        if (row["is_enforced"] == "0") {
+            continue;
+        }
+        auto rule_type = row["rule_type"];
+        // 约束1，人员指定
+        if (rule_type == "Mandatory") {
+            load_rule_mandatory(row, data_set);
+        }
+        // 约束2，人员避让
+        else if (rule_type == "Avoided") {
+            load_rule_avoided(row, data_set);
+        }
+        // 约束3，班次衔接
+        else if (rule_type == "Association") {
+            load_rule_association(row, data_set);
+        }
+        // 约束4，班次模式
+        else if (rule_type == "DutyPattern") {
+            load_rule_duty_pattern(row, data_set);
+        }
+        // 约束5，班次间隔
+        else if (rule_type == "ShiftInterval") {
+            load_rule_shift_interval(row, data_set);
+        }
+        // 约束6，工作量限制
+        else if (rule_type == "WorkloadLimit") {
+            load_rule_workload_limit(row, data_set);
+        }
+        // 约束7，职级平衡
+        else if (rule_type == "RankBalance") {
+            load_rule_rank_balance(row, data_set);
+        }
+    }
+}
+
+
+void PreProcessing::RulePreprocessing::load_rule_mandatory(map_str& info, DataSet& data_set) {
+    // 原任务实例id
+    auto& job_id = info.at("target_shift");
+    auto& res_id = info.at("target_tag_or_physician");
+    // 找出下属实班次
+    for (auto& sub_job_id : data_set.original_jobs[job_id].job_class) {
+        auto& sub_job_info = data_set.jobs[sub_job_id];
+        if (sub_job_info.type_label == "real") {
+            sub_job_info.resource_pool_vec = {res_id};
+            break;
+        }
+    }
+}
+
+
+void PreProcessing::RulePreprocessing::load_rule_association(map_str& info, DataSet& data_set) {
+    auto& class_id = info.at("target_shift"); // 原班次类id
+    auto& class_a_id = info.at("associate_shift"); // 补班次类id
+
+    // 遍历所有该类班次下的所有实班次，为其增加补班
+    std::vector<std::string> job_id_vec = {};
+    for (auto& [job_id, job_info] : data_set.jobs) {
+        if (job_info.class_id == class_id) {
+            job_id_vec.emplace_back(job_id);
+            if (data_set.job_structure.contains(job_info.project_id)) {
+                for (auto& sub_job_id : data_set.job_structure.at(job_info.project_id)) {
+                    job_id_vec.emplace_back(sub_job_id);
+                }
+            }
+        }
+    }
+
+    // 搜索对应的补班次
+    if (data_set.append_job_info.contains(class_a_id)) {
+        int standard_begin = data_set.append_job_info.at(class_a_id)[0];
+        int standard_end = data_set.append_job_info.at(class_a_id)[1];
+        for (auto& job_id : job_id_vec) {
+            // 计算基准时间段需要推迟的最小天数
+            int delay_days = std::max(0, (data_set.jobs[job_id].end_time_int - standard_begin + 86399) / 86400);
+            // 更新附加任务的时间段
+            data_set.jobs[job_id].append_begin_time_int = standard_begin + delay_days * 86400;
+            data_set.jobs[job_id].append_end_time_int = standard_end + delay_days * 86400;
+        }
+    }
+}
+
+void PreProcessing::RulePreprocessing::load_rule_duty_pattern(map_str& info, DataSet& data_set) {
+    auto& class_id = info.at("target_shift");
+    auto& mode_type = info.at("value_param");
+
+    std::vector<std::string> job_id_vec = {}; // 获取类内月实班次任务id
+    std::vector<std::string> res_id_vec = {}; // 获取所有满足条件的医生
+    for (auto& [job_id, job_info] : data_set.jobs) {
+        if (job_info.class_id == class_id) {
+            job_id_vec.emplace_back(job_id);
+        }
+        if (res_id_vec.empty()) {
+            res_id_vec = job_info.resource_pool_vec;
+        }
+    }
+
+    // 任务按照开始时间升序排列
+    std::sort(job_id_vec.begin(), job_id_vec.end(), [&](const auto& a, const auto& b) {
+        return data_set.jobs.at(a).begin_time_int < data_set.jobs.at(b).begin_time_int;
+    });
+
+
+    // 初始化各医生承担的任务数量
+    std::map<std::string, int> job_count_vec = {};
+
+    for (auto& res_id : res_id_vec) {
+        job_count_vec[res_id] = 0;
+    }
+
+    // 根据模式搜索可行的医生顺序（主要是为了避开F假期）
+    std::map<std::string, int> job_res_index_vec = {};
+    std::map<std::string, std::string> job_res_map = {};
+
+    int job_num = static_cast<int>(job_id_vec.size());
+    int res_num = static_cast<int>(res_id_vec.size());
+    int used_res_num = std::min(job_num, res_num);
+    int base = job_num / res_num;
+    int remainder = job_num % res_num;
+
+    // 初始化医生排列顺序
+    std::vector<int> res_order_vec = {};
+    for (int i = 0; i < res_num; ++i) {
+        res_order_vec.emplace_back(i);
+    }
+    // 初始化额外任务的分配位置
+    std::vector<int> extra_vec(res_num, 0);
+    for (int i = 0; i < remainder; ++i) {
+        extra_vec[i] = 1;
+    }
+
+    auto ff = [&](const std::string& job_id, const std::string& res_id) -> bool {
+        auto& job_info = data_set.jobs.at(job_id);
+        auto& res_info = data_set.resources.at(res_id);
+
+        for (auto& interval : res_info.intervals) {
+            if (job_info.begin_time_int >= interval[0] && job_info.end_time_int <= interval[1]) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // 根据模式搜索可行的医生顺序（主要是为了避开F假期）
+    bool feasible = false;
+    while (true) {
+        // 1. 更新各医生承担的任务数量
+        for (int i = 0; i < res_num; ++i) {
+            job_count_vec[res_id_vec[res_order_vec[i]]] = base + extra_vec[i];
+        }
+
+        // 2. 根据当前医生顺序生成任务与医生的对应关系
+        if (mode_type == "CDP") {
+            int job_index = 0;
+            for (int i = 0; i < used_res_num; ++i) {
+                auto& res_id = res_id_vec[res_order_vec[i]];
+                for (int j = 0; j < job_count_vec.at(res_id); ++j) {
+                    job_res_index_vec[job_id_vec[job_index]] = res_order_vec[i];
+                    ++job_index;
+                }
+            }
+        }
+        else if (mode_type == "DDP") {
+            for (int i = 0; i < job_num; ++i) {
+                job_res_index_vec[job_id_vec[i]] = res_order_vec[i % res_num];
+            }
+        }
+
+        // 3. 检验当前任务与医生对应关系的时间窗可行性
+        feasible = true;
+        for (auto& job_id : job_id_vec) {
+            if (!ff(job_id, res_id_vec[job_res_index_vec.at(job_id)])) {
+                feasible = false;
+                break;
+            }
+        }
+
+        // 4. 全部任务可行，绑定任务与医生
+        if (feasible) {
+            for (auto& job_id : job_id_vec) {
+                job_res_map[job_id] = res_id_vec[job_res_index_vec.at(job_id)];
+            }
+            break;
+        }
+
+        // 5. CDP模式下调整额外任务的分配位置
+        if (mode_type == "CDP") {
+            if (std::prev_permutation(extra_vec.begin(),
+                                      extra_vec.begin() + used_res_num)) {
+                continue;
+            }
+        }
+
+        // 6. 跳过未参与值班的医生之间的无效排列
+        std::reverse(res_order_vec.begin() + used_res_num, res_order_vec.end());
+
+        // 7. 生成新的医生顺序
+        if (!std::next_permutation(res_order_vec.begin(), res_order_vec.end())) {
+            break;
+        }
+    }
+
+    if (feasible) {
+        for (auto& [job_id,res_id] : job_res_map) {
+            data_set.jobs[job_id].resource_pool_vec = {res_id};
+        }
+    }
+    else {
+        std::cout << std::format("No feasible resource sequence for {}:{}", class_id, mode_type) << std::endl;
+    }
+}
+
+void PreProcessing::RulePreprocessing::load_rule_avoided(map_str& info, DataSet& data_set) {
+    // 原任务实例id
+    auto& job_id = info.at("target_shift");
+    auto& res_id = info.at("target_tag_or_physician");
+    // 找出下属实班次
+    for (auto& sub_job_id : data_set.original_jobs[job_id].job_class) {
+        auto& sub_job_info = data_set.jobs[sub_job_id];
+        if (sub_job_info.type_label == "real") {
+            std::erase(sub_job_info.resource_pool_vec, res_id);
+            break;
+        }
+    }
+}
+
+void PreProcessing::RulePreprocessing::load_rule_shift_interval(map_str& info, DataSet& data_set) {
+    auto& job_id = info.at("target_shift");
+    auto& res_id = info.at("target_tag_or_physician");
+    auto& num = info.at("value_param");
+
+    // 专用的时间窗初始化
+    data_set.resources[res_id].intervals_class[job_id] = data_set.resources[res_id].intervals;
+    data_set.resources[res_id].intervals_offset[job_id] = ToolUtils::string_to_int(num, "shift_interval");
+}
+
+void PreProcessing::RulePreprocessing::load_rule_workload_limit(map_str& info, DataSet& data_set) {
+    auto& job_id = info.at("target_shift");
+    auto& res_id = info.at("target_tag_or_physician");
+    int limit = ToolUtils::string_to_int(info.at("value_param"), "workload_limit");
+
+    data_set.resources[res_id].assignment_limit[job_id] = limit;
+}
+
+void PreProcessing::RulePreprocessing::load_rule_rank_balance(map_str& info, DataSet& data_set) {
+    auto& job_id = info.at("target_shift");
+    auto& relation = info.at("value_param");
+    auto label_vec = ToolUtils::string_split(relation, '>');
+
+    if (data_set.resource_skill_structure.contains(label_vec[0]) && data_set.resource_skill_structure.contains(label_vec[1])) {
+        data_set.rank_balance[job_id]["larger"] = data_set.resource_skill_structure.at(label_vec[0]);
+        data_set.rank_balance[job_id]["smaller"] = data_set.resource_skill_structure.at(label_vec[1]);
+    }
 }
 
 
@@ -474,7 +762,7 @@ bool PreProcessing::AdvancedPreprocessing::match_check(const std::vector<std::st
     return true;
 }
 
-std::vector<std::string> PreProcessing::CommonUtils::string_split(const std::string& str, char split) {
+std::vector<std::string> PreProcessing::ToolUtils::string_split(const std::string& str, char split) {
     std::vector<std::string> res = {};
     if (!str.empty()) {
         std::string strs = str + split;
@@ -489,7 +777,7 @@ std::vector<std::string> PreProcessing::CommonUtils::string_split(const std::str
     return res;
 }
 
-int PreProcessing::CommonUtils::string_to_int(const std::string& str, const std::string& column_name) {
+int PreProcessing::ToolUtils::string_to_int(const std::string& str, const std::string& column_name) {
     int ret = -1;
     try {
         ret = std::stoi(str);
@@ -502,7 +790,7 @@ int PreProcessing::CommonUtils::string_to_int(const std::string& str, const std:
     return ret;
 }
 
-int PreProcessing::CommonUtils::string_to_timestamp(const std::string& str, std::string standard_time) {
+int PreProcessing::ToolUtils::string_to_timestamp(const std::string& str, std::string standard_time) {
     tm tm = {};
     int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
     if (str.find("_") != std::string::npos) {
@@ -530,7 +818,7 @@ int PreProcessing::CommonUtils::string_to_timestamp(const std::string& str, std:
     return time_int;
 }
 
-std::vector<std::string> PreProcessing::CommonUtils::get_days_in_interval(const std::string& begin_str, const std::string& end_str) {
+std::vector<std::string> PreProcessing::ToolUtils::get_days_in_interval(const std::string& begin_str, const std::string& end_str) {
     std::vector<std::string> dates;
     if (begin_str.length() < 8 || end_str.length() < 8) {
         return dates;
@@ -538,8 +826,8 @@ std::vector<std::string> PreProcessing::CommonUtils::get_days_in_interval(const 
 
     // 假设格式为 20260401_080000，前 6 位是年月，后 2 位是天
     std::string year_month = begin_str.substr(0, 6);
-    int start_day = CommonUtils::string_to_int(begin_str.substr(0, 6), "start_day");
-    int end_day = CommonUtils::string_to_int(begin_str.substr(6, 2), "end_day");
+    int start_day = ToolUtils::string_to_int(begin_str.substr(0, 6), "start_day");
+    int end_day = ToolUtils::string_to_int(begin_str.substr(6, 2), "end_day");
 
     // 假设时间跨度为同一个月。若存在跨月，则需在此补充跨月处理逻辑
     for (int d = start_day; d <= end_day; ++d) {

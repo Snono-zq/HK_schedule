@@ -22,7 +22,8 @@
 
 
 using duo_vec = std::vector<std::vector<std::string>>;
-
+using tri_map_int = std::map<std::string, std::map<std::string, std::map<std::string, int>>>;
+using map_str = std::map<std::string, std::string>;
 
 using cmap = std::map<std::string, std::vector<std::map<std::string, std::string>>>;
 using map_vec = std::map<std::string, std::vector<std::string>>;

@@ -1,11 +1,11 @@
 #include "BranchBound.h"
 
 void BranchBound::main_branch_bound(PreProcessing& processing, DataReader& reader) {
-    CommonUtils::print_local("[Info] Start Model: BranchBound");
+    ToolUtils::print_local("[Info] Start Model: BranchBound");
 
     // 初始化控制参数
     Control ctrl = Control::initialization(processing, reader);
-    CommonUtils::print_local(std::format("[Info] Guide mode: {}", ctrl.guide_on));
+    ToolUtils::print_local(std::format("[Info] Guide mode: {}", ctrl.guide_on));
     // 初始化根节点、全局下界
     SingleNode root_node = NodeManager::root_node_generation(processing, ctrl);
     // 构建初始解、更新全局上界
@@ -13,13 +13,13 @@ void BranchBound::main_branch_bound(PreProcessing& processing, DataReader& reade
     // 初始化解方案记录
     Solution solution = SolutionManager::initialization(root_node, initial_node);
     // 搜索主函数，递归调用
-    CommonUtils::print_local(std::format("[Info] Searching begin"));
-    BranchManager::bb_searching(root_node, solution, ctrl, processing);
-    CommonUtils::print_local(std::format("[Info] Searching finish"));
+    ToolUtils::print_local(std::format("[Info] Searching begin"));
+    // BranchManager::bb_searching(root_node, solution, ctrl, processing);
+    ToolUtils::print_local(std::format("[Info] Searching finish"));
     // 获取搜索后的最优解
     SolutionManager::get_final_solution(solution, bb_solution, ctrl);
 
-    CommonUtils::print_local("[Info] Finish Model: BranchBound\n", 1);
+    ToolUtils::print_local("[Info] Finish Model: BranchBound\n", 1);
 }
 
 BranchBound::Solution BranchBound::SolutionManager::initialization(SingleNode& root_node, SingleNode& feasible_node) {
@@ -78,7 +78,7 @@ BranchBound::Control BranchBound::Control::initialization(PreProcessing& process
             }
             const auto& job = processing.data_set.jobs.at(job_id);
             std::vector<std::string> skill;
-            for (const auto& tag : PreProcessing::CommonUtils::string_split(row.at("required_skill"), '/')) {
+            for (const auto& tag : PreProcessing::ToolUtils::string_split(row.at("required_skill"), '/')) {
                 skill.push_back(tag.substr(tag.find(':') + 1));
             }
             const auto& doctor = row.at("physician_id");
@@ -108,7 +108,7 @@ BranchBound::SingleNode BranchBound::BranchManager::bb_searching(SingleNode& cur
             std::ranges::sort(expected);
             std::ranges::sort(actual);
             if (current_node.job_map.at(id).status != 1 || actual != expected) {
-                CommonUtils::print_local(std::format("[guide] Incomplete or mismatched task: {}", id), ctrl.print_on_branch_info);
+                ToolUtils::print_local(std::format("[guide] Incomplete or mismatched task: {}", id), ctrl.print_on_branch_info);
                 return current_node;
             }
         }
@@ -154,7 +154,7 @@ BranchBound::SingleNode BranchBound::BranchManager::bb_searching(SingleNode& cur
                     ctrl.searching_end = true;
                 }
             }
-            CommonUtils::print_local(std::format("[Info] Current branch: {}", current_node.current_job), ctrl.print_on_branch_info);
+            ToolUtils::print_local(std::format("[Info] Current branch: {}", current_node.current_job), ctrl.print_on_branch_info);
             // 生成子节点，并更新子节点中的任务、资源对应的决策变量
             SingleNode sub_node = NodeManager::sub_node_generation(current_node, single_sub_branch, processing);
 
@@ -177,17 +177,17 @@ BranchBound::SingleNode BranchBound::BranchManager::bb_searching(SingleNode& cur
             BoundManager::get_lower_bound(sub_node, processing, ctrl);
             // 判断是否进入下一层
             if ((ctrl.guide_on || sub_node.lower_bound < solution.upper_bound) && sub_node.benders_cut == 0) {
-                CommonUtils::print_local(std::format("[Info] Enter next level"), ctrl.print_on_branch_info);
+                ToolUtils::print_local(std::format("[Info] Enter next level"), ctrl.print_on_branch_info);
                 solution.total_nodes++;
                 bb_searching(sub_node, solution, ctrl, processing);
             }
             else {
                 if (sub_node.benders_cut == 1) {
-                    CommonUtils::print_local(std::format("[Info] Pruned by cut"), ctrl.print_on_branch_info);
+                    ToolUtils::print_local(std::format("[Info] Pruned by cut"), ctrl.print_on_branch_info);
                     solution.pruned_by_infeasibility++;
                 }
                 else {
-                    CommonUtils::print_local(std::format("[Info] Pruned by bound"), ctrl.print_on_branch_info);
+                    ToolUtils::print_local(std::format("[Info] Pruned by bound"), ctrl.print_on_branch_info);
                     solution.pruned_by_bound++;
                 }
             }
@@ -210,8 +210,8 @@ std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_genera
         const auto& doctors = ctrl.guide_assignments.at(current_node.current_job).at(job_info.resource_skill);
         for (const auto& doctor : doctors) {
             if (std::ranges::find(pool, doctor) == pool.end()) {
-                CommonUtils::print_local(std::format("[guide] REJECT monthly task={} doctor={} reason=dynamic resource pool",
-                                                     current_node.current_job, doctor), ctrl.guide_on);
+                ToolUtils::print_local(std::format("[guide] REJECT monthly task={} doctor={} reason=dynamic resource pool",
+                                                   current_node.current_job, doctor), ctrl.guide_on);
                 return sub_branches;
             }
         }
@@ -244,7 +244,7 @@ std::vector<BranchBound::SingleBranch> BranchBound::BranchManager::branch_genera
         while (std::next_permutation(selector.begin(), selector.end()));
     }
     if (sub_branches.empty()) {
-        CommonUtils::print_local(std::format("[Info] No sub branch"), ctrl.print_on_branch_info);
+        ToolUtils::print_local(std::format("[Info] No sub branch"), ctrl.print_on_branch_info);
     }
     return sub_branches;
 }
@@ -259,13 +259,36 @@ bool BranchBound::BranchManager::interval_match_check(JobDecision& job, Resource
 
     // 完全满足：任务区间必须被可用区间完全包含
     if (fully_match) {
-        for (auto& interval : res.dynamic_intervals) {
+        // 判断特殊约束（最短间隔）是否生效
+        auto& itv_vec = res.dynamic_intervals;
+        if (res.dynamic_intervals_class.contains(job_info.class_id)) {
+            itv_vec = res.dynamic_intervals_class.at(job_info.class_id);
+        }
+        bool real_job_match = false;
+        for (auto& interval : itv_vec) {
             int avail_begin = interval[0];
             int avail_end = interval[1];
 
             if (avail_begin <= job_info.begin_time_int && job_info.end_time_int <= avail_end) {
-                is_match = true;
+                real_job_match = true;
             }
+        }
+        // 检查是否有补班次，以及补班次是否时间满足
+        bool append_job_match = false;
+        if (job_info.append_begin_time_int > 0 && job_info.append_end_time_int > 0) {
+            for (auto& interval : itv_vec) {
+                int avail_begin = interval[0];
+                int avail_end = interval[1];
+
+                if (avail_begin <= job_info.append_begin_time_int && job_info.append_end_time_int <= avail_end) {
+                    append_job_match = true;
+                }
+            }
+        }else {
+            append_job_match = true;
+        }
+        if (real_job_match && append_job_match) {
+            is_match = true;
         }
     }
     // 半满足：覆盖至少一个子任务
@@ -556,8 +579,8 @@ BranchBound::SingleNode BranchBound::NodeManager::root_node_generation(PreProces
         ResourceDecision res;
         res.index = v.index;
         res.id = v.id;
-        // res.dynamic_monthly_intervals = v.intervals;
         res.dynamic_intervals = v.intervals;
+        res.dynamic_intervals_class = v.intervals_class;
         root_node.resource_map[k] = res;
     }
     for (auto& [k, v] : processing.data_set.jobs) {
@@ -574,7 +597,6 @@ BranchBound::SingleNode BranchBound::NodeManager::root_node_generation(PreProces
         root_node.original_job_map[k] = job;
         // 初始化月层已登记的人员数为0
         for (auto& [k1, _] : v.resource_num_map) {
-            root_node.original_job_map[k].dynamic_resource_num_map[k1] = 0;
             root_node.original_job_map[k].dynamic_assigned_res_map[k1] = {};
         }
     }
@@ -582,6 +604,15 @@ BranchBound::SingleNode BranchBound::NodeManager::root_node_generation(PreProces
     root_node.job_pool = processing.data_set.monthly_job_comprehensive_ranking;
     root_node.job_pool_week = processing.data_set.job_week;
     root_node.job_pool_by_class = processing.data_set.monthly_job_class;
+    if (!processing.data_set.rank_balance.empty()) {
+        for (auto& [k1,v1] : processing.data_set.rank_balance) {
+            for (auto& [k2,v2] : v1) {
+                for (auto& res_id : v2) {
+                    root_node.rank_balance_record[k1][k2][res_id] = 0;
+                }
+            }
+        }
+    }
 
     // 计算初始节点下界
     BoundManager::get_lower_bound(root_node, processing, ctrl);
@@ -614,7 +645,7 @@ BranchBound::SingleNode BranchBound::InitialSchedule::main_initial_schedule(cons
 
     // 迭代搜索，按当前位置执行末端月池匹配、实班次指派及子节点前向检查。
     while (true) {
-        if (CommonUtils::time_expired(ctrl)) {
+        if (ToolUtils::time_expired(ctrl)) {
             break;
         }
         auto& node = current_nodes[position];
@@ -647,7 +678,7 @@ BranchBound::SingleNode BranchBound::InitialSchedule::main_initial_schedule(cons
             --position;
             continue;
         }
-        // CommonUtils::print_local(std::format("[Info] Current depth: {}, doctor index: {}", position, next_doctor[position]));
+        // ToolUtils::print_local(std::format("[Info] Current depth: {}, doctor index: {}", position, next_doctor[position]));
         ++position;
         if (position < real_jobs.size()) {
             next_doctor[position] = 0;
@@ -664,7 +695,7 @@ BranchBound::SingleNode BranchBound::InitialSchedule::main_initial_schedule(cons
     else {
         feasible_node = current_nodes[position];
         BoundManager::get_lower_bound(feasible_node, processing, ctrl);
-        CommonUtils::print_local("[Info] Initial solution obtained");
+        ToolUtils::print_local("[Info] Initial solution obtained");
     }
     return feasible_node;
 }
@@ -731,7 +762,7 @@ void BranchBound::InitialSchedule::dynamic_resource_sorted(SingleNode& node, Pre
         // 假期成本仅统计本次新增占用，并按全局小时基准归一化。
         double holiday_cost = 0.0;
         if (processing.data_set.total_achievable_holiday_hours > 0.0) {
-            const double holiday_seconds = CommonUtils::calculate_overlap_interval(
+            const double holiday_seconds = ToolUtils::calculate_overlap_interval(
                 task_interval, resource_info.holiday_intervals);
             holiday_cost = holiday_seconds / 3600.0 / processing.data_set.total_achievable_holiday_hours;
         }
@@ -799,12 +830,48 @@ std::string BranchBound::InitialSchedule::enumerate_resource(std::vector<SingleN
         auto& upper_job = child_node.original_job_map.at(job_info.monthly_project_id);
         auto& registered = upper_job.assigned_res_vec;
 
+        auto& res = child_node.resource_map.at(current_res_id);
+        auto& res_info = processing.data_set.resources.at(current_res_id);
+
+        std::string k = "ChenXiaowei";
+        // 检查是否满足资源的指定负荷上限
+        if (res_info.assignment_limit.contains(job_info.class_id) && res.job_record_by_class.contains(job_info.class_id)) {
+            if (res.job_record_by_class.at(job_info.class_id) >= res_info.assignment_limit.contains(job_info.class_id)) {
+                continue;
+            }
+        }
+
         // 检查医生是否满足时间窗约束
-        if (!BranchManager::interval_match_check(job, node.resource_map.at(current_res_id), processing, job_info.resource_label)) {
+        if (!BranchManager::interval_match_check(job, res, processing, job_info.resource_label)) {
             continue;
         }
-        if (current_res_id == "FeiShoujun") {
-            int ss = 0;
+
+        // 检查职级对班次数量比较的约束
+        if (child_node.rank_balance_record.contains(job_info.class_id)) {
+            auto& rb_info = child_node.rank_balance_record.at(job_info.class_id);
+            auto& larger_vec = rb_info.at("larger");
+            auto& smaller_vec = rb_info.at("smaller");
+            // 判断该资源职级高还是低
+            bool flag = true;
+            if (larger_vec.contains(current_res_id)) {
+                for (auto& [other_res_id, num] : smaller_vec) {
+                    if (larger_vec.at(current_res_id) + 1 <= num) {
+                        flag = false;
+                        break;
+                    }
+                }
+            }
+            else if (smaller_vec.contains(current_res_id)) {
+                for (auto& [other_res_id, num] : larger_vec) {
+                    if (smaller_vec.at(current_res_id) + 1 > num) {
+                        flag = false;
+                        break;
+                    }
+                }
+            }
+            if (!flag) {
+                continue;
+            }
         }
         // 模块 1. 按当前任务的技能标签检查月层名额和登记身份，通过后更新月实例登记池。
         bool check_upper_limit = true;
@@ -966,42 +1033,67 @@ BranchBound::SingleNode BranchBound::NodeManager::sub_node_generation(SingleNode
 
 // 完整复制节点，包括子搜索辅助属性，覆盖目标中的旧容器内容。
 void BranchBound::NodeManager::node_copy(const SingleNode& original_node, SingleNode& copy_node) {
-    // 所有属性采用值语义，父节点与兄弟节点之间不共享可变容器。
+    // 当前节点的属性均为c++的基本属性结构，直接使用“等号”即可实现深拷贝
     copy_node = original_node;
 }
 
 // 主子 DFS 共用实职责的资源记账，虚职责不调用本函数。
-void BranchBound::NodeManager::real_resource_assignment(SingleNode& node, const std::string& task, const std::string& doctor, PreProcessing& processing) {
+void BranchBound::NodeManager::real_resource_assignment(SingleNode& node, const std::string& job_id, const std::string& resource_id, PreProcessing& processing) {
+    auto& job_info = processing.data_set.jobs.at(job_id);
+    auto& job = node.job_map.at(job_id);
+    auto& resource_info = processing.data_set.resources.at(resource_id);
+    auto& resource = node.resource_map.at(resource_id);
+
     // 任务属性更新
-    auto& job_info = processing.data_set.jobs.at(task);
-    auto& job = node.job_map.at(task);
-
-    job.assigned_res_vec = {doctor};
+    job.assigned_res_vec = {resource_id};
     job.status = 1;
-
-    // 资源属性更新
-    auto& resource_info = processing.data_set.resources.at(doctor);
-    auto& resource = node.resource_map.at(doctor);
-
-    std::vector<int> interval = {job_info.begin_time_int, job_info.end_time_int};
-    resource.job_record.push_back({task, job_info.resource_label});
-    resource.job_record_by_date[job_info.date_time_str]["full_check"].emplace_back(task);
-    CommonUtils::intervals_minus(resource.dynamic_intervals, interval);
-    // 同步累计假期占用与工作负荷。
-    resource.current_holiday_occupation += CommonUtils::calculate_overlap_interval(interval, resource_info.holiday_intervals);
-    resource.current_workload += job_info.workload;
 
     // 更新父任务属性
     auto& upper_job = node.original_job_map.at(job_info.monthly_project_id);
     // 登记新加入资源
-    if (std::ranges::find(upper_job.assigned_res_vec, resource_info.id) == upper_job.assigned_res_vec.end()) {
-        upper_job.assigned_res_vec.emplace_back(resource_info.id);
-        upper_job.dynamic_assigned_res_map[job_info.skill_label].emplace_back(resource_info.id);
+    if (std::ranges::find(upper_job.assigned_res_vec, resource_id) == upper_job.assigned_res_vec.end()) {
+        upper_job.assigned_res_vec.emplace_back(resource_id);
+        upper_job.dynamic_assigned_res_map[job_info.skill_label].emplace_back(resource_id);
         // upper_job.dynamic_resource_num_map[job_info.skill_label]++;
+    }
+
+    // 资源属性更新
+    resource.job_record.push_back({job_id, job_info.resource_label});
+    resource.job_record_by_date[job_info.date_time_str]["full_check"].emplace_back(job_id);
+    resource.job_record_by_class[job_info.class_id] += 1;
+    resource.current_workload += job_info.workload;
+
+    // 更新时间窗相关
+    std::vector<int> interval = {job_info.begin_time_int, job_info.end_time_int};
+    ToolUtils::intervals_minus(resource.dynamic_intervals, interval);
+    if (resource.dynamic_intervals_class.contains(job_info.class_id)) {
+        std::vector<int> modified_interval = interval;
+        modified_interval[0] -= resource_info.intervals_offset[job_info.class_id] * 3600;
+        modified_interval[1] += resource_info.intervals_offset[job_info.class_id] * 3600;
+        auto& customized_itv = resource.dynamic_intervals_class.at(job_info.class_id);
+        ToolUtils::intervals_minus(customized_itv, modified_interval);
+    }
+    // 同步累计假期占用与工作负荷。
+    resource.current_holiday_occupation += ToolUtils::calculate_overlap_interval(interval, resource_info.holiday_intervals);
+
+    std::string k = "ChenXiaowei";
+    // 检查是否满足资源的指定负荷上限
+    if (k == "ChenXiaowei") {
+        int ss = 0;
     }
 
     // 更新节点属性
     std::erase(node.job_pool, job_info.id);
+    if (node.rank_balance_record.contains(job_info.class_id)) {
+        auto& larger_vec = node.rank_balance_record.at(job_info.class_id).at("larger");
+        auto& smaller_vec = node.rank_balance_record.at(job_info.class_id).at("smaller");
+        if (larger_vec.contains(resource_id)) {
+            larger_vec.at(resource_id) += 1;
+        }
+        else if (smaller_vec.contains(resource_id)) {
+            smaller_vec.at(resource_id) += 1;
+        }
+    }
 }
 
 void BranchBound::NodeManager::job_sequence_adjust(SingleNode& current_node, PreProcessing& processing) {
@@ -1070,7 +1162,7 @@ bool BranchBound::NodeManager::resource_pool_adjust(SingleNode& node, PreProcess
         // 主问题先检查所需人数，再按当日记录数量和人员索引排序。
         if (pool.size() < static_cast<size_t>(job_info.resource_num)) {
             node.benders_cut = 1;
-            CommonUtils::print_local(std::format("[Info] Insufficient resource pool for: {}", idx_job), ctrl.print_on_branch_info);
+            ToolUtils::print_local(std::format("[Info] Insufficient resource pool for: {}", idx_job), ctrl.print_on_branch_info);
             return false;
         }
         std::stable_sort(pool.begin(), pool.end(), [&](const auto& left, const auto& right) {
@@ -1138,8 +1230,8 @@ bool BranchBound::SolutionManager::check_solution(SingleNode& current_node, Solu
         if (current_node.lower_bound < solution.upper_bound) {
             NodeManager::node_copy(current_node, solution.best_solution);
             solution.solution_update_time++;
-            CommonUtils::print_local(std::format("[Info] Solution updated ({}th): {:.2f} -> {:.2f}",
-                                                 solution.solution_update_time, solution.upper_bound, solution.best_solution.lower_bound), 1);
+            ToolUtils::print_local(std::format("[Info] Solution updated ({}th): {:.2f} -> {:.2f}",
+                                               solution.solution_update_time, solution.upper_bound, solution.best_solution.lower_bound), 1);
             solution.best_solution_record.emplace_back(solution.best_solution);
             solution.partial_upper_bound = solution.best_solution.partial_lower_bound;
             solution.upper_bound = solution.best_solution.lower_bound;
@@ -1367,7 +1459,7 @@ double BranchBound::BoundManager::lb_holiday(SingleNode& node, PreProcessing& pr
         for (auto& res_id : candidate_res) {
             auto& res_info = processing.data_set.resources[res_id];
             // 判断医生在该任务期间是否休假（有重叠即视为休假）
-            auto occupied_length = CommonUtils::calculate_overlap_interval(task_interval, res_info.holiday_intervals);
+            auto occupied_length = ToolUtils::calculate_overlap_interval(task_interval, res_info.holiday_intervals);
             if (occupied_length <= 0) {
                 available_count++;
                 if (available_count >= required_num) {
@@ -1860,7 +1952,7 @@ void BranchBound::SubSearching::merge_conflict(SubConflict& target, const SubCon
 int BranchBound::SubSearching::bb_searching(SingleNode& node, Solution& solution, Control& ctrl,
                                             PreProcessing& processing, SubConflict& conflict) {
     // 前向检查先发现便宜的空池失败，再执行周层技能匹配。
-    if (CommonUtils::time_expired(ctrl)) {
+    if (ToolUtils::time_expired(ctrl)) {
         return -1;
     }
     if (!NodeManager::resource_pool_adjust(node, processing, ctrl, true)) {
@@ -1912,7 +2004,7 @@ int BranchBound::SubSearching::bb_searching(SingleNode& node, Solution& solution
 }
 
 
-std::vector<std::vector<int>> BranchBound::CommonUtils::intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied) {
+std::vector<std::vector<int>> BranchBound::ToolUtils::intervals_minus(std::vector<std::vector<int>>& intervals, const std::vector<int>& occupied) {
     int occ_begin = occupied[0];
     int occ_end = occupied[1];
     std::vector<std::vector<int>> remaining; // 扣除后剩余的月可用时段
@@ -1928,6 +2020,7 @@ std::vector<std::vector<int>> BranchBound::CommonUtils::intervals_minus(std::vec
             continue;
         }
 
+        // 可以覆盖，执行正常的扣减程序
         // 计算真实交集（被占用的时段）
         int overlap_begin = std::max(occ_begin, avail_begin);
         int overlap_end = std::min(occ_end, avail_end);
@@ -1948,13 +2041,13 @@ std::vector<std::vector<int>> BranchBound::CommonUtils::intervals_minus(std::vec
     return occupied_result;
 }
 
-void BranchBound::CommonUtils::print_local(const std::string& str, int print_on) {
+void BranchBound::ToolUtils::print_local(const std::string& str, int print_on) {
     if (print_on) {
         std::cout << str << std::endl;
     }
 }
 
-int BranchBound::CommonUtils::calculate_overlap_interval(const std::vector<int>& task_interval, std::vector<std::vector<int>>& time_windows) {
+int BranchBound::ToolUtils::calculate_overlap_interval(const std::vector<int>& task_interval, std::vector<std::vector<int>>& time_windows) {
     std::vector<int> overlapped_interval = {0, 0};
     int task_st = task_interval[0];
     int task_et = task_interval[1];
@@ -1977,7 +2070,7 @@ int BranchBound::CommonUtils::calculate_overlap_interval(const std::vector<int>&
     return total_overlap_duration;
 }
 
-bool BranchBound::CommonUtils::time_expired(Control& ctrl) {
+bool BranchBound::ToolUtils::time_expired(Control& ctrl) {
     // 不使用 searching_time，避免首个实班次方案受完整解的软停止条件影响。
     if (ctrl.searching_end) {
         return true;
